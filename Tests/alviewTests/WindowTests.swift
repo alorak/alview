@@ -136,7 +136,7 @@ final class WindowTests: XCTestCase {
         let big = try picture("Tatil/big.png", 3000, 2000)
         model.open([URL(fileURLWithPath: big)])
         try await until { self.model.zoomPercent < 40 && self.pageLayer?.contents != nil }
-        let sheet = try XCTUnwrap(model.canvas.subviews.first { "\(type(of: $0))" == "SheetView" })
+        let sheet = try XCTUnwrap(model.canvas.subviews.first { "\(Swift.type(of: $0))" == "SheetView" })
         let page = try XCTUnwrap(pageLayer?.delegate as? NSView)
         func follows() -> Bool {
             let shown = page.convert(page.bounds, to: model.canvas).intersection(model.canvas.bounds)
