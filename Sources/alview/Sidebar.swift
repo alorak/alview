@@ -27,8 +27,8 @@ struct Sidebar: View {
     private var tabs: some View {
         HStack(spacing: 3) {
             tab(.folder, "folder", model.folderItems.count, String(localized: "Folder"))
-            tab(.star, "star", model.library.starred.count, String(localized: "Starred"))
-            tab(.label, "tag", model.library.labelled(nil).count, String(localized: "Labels"))
+            tab(.star, "star", model.starredCount, String(localized: "Starred"))
+            tab(.label, "tag", model.labelledCount(nil), String(localized: "Labels"))
         }
         .padding(3)
         .background(Theme.surface3, in: .rect(cornerRadius: 9))
@@ -102,9 +102,9 @@ struct Sidebar: View {
             if !model.library.labels.isEmpty {
                 ScrollView {
                     VStack(spacing: 2) {
-                        row(nil, String(localized: "All"), model.library.labelled(nil).count)
+                        row(nil, String(localized: "All"), model.labelledCount(nil))
                         ForEach(model.library.labels) { label in
-                            row(label, label.name, model.library.count(label.id))
+                            row(label, label.name, model.labelledCount(label.id))
                                 .contextMenu {
                                     Button(String(localized: "Edit…")) { edited = label }
                                     Button(String(localized: "Delete"), role: .destructive) { model.deleteLabel(label) }

@@ -21,6 +21,14 @@ enum ImageFiles {
             .map { (folder as NSString).appendingPathComponent($0) }
     }
 
+    /// The files that are not there. A folder that macOS keeps from alview does not count.
+    static func missing(_ paths: [String]) -> Set<String> {
+        Set(paths.filter { path in
+            var status = stat()
+            return lstat(path, &status) != 0 && errno == ENOENT
+        })
+    }
+
     enum RenameError: Error { case invalidName, nameTaken }
 
     /// Renames a file and keeps its extension. Returns the new path.

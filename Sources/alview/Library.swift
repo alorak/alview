@@ -1,13 +1,13 @@
 import Foundation
 import Observation
 
-struct ImageLabel: Codable, Identifiable, Equatable {
+struct ImageLabel: Codable, Identifiable, Equatable, Sendable {
     var id = UUID().uuidString
     var name: String
     var color: LabelColor
 }
 
-enum LabelColor: String, Codable, CaseIterable {
+enum LabelColor: String, Codable, CaseIterable, Sendable {
     case red, orange, yellow, green, teal, blue, purple, pink, brown, gray
 
     var hex: UInt32 {
@@ -44,7 +44,7 @@ enum LabelColor: String, Codable, CaseIterable {
 /// Stars and labels. They live in one JSON file; the pictures are never touched.
 @MainActor @Observable
 final class Library {
-    struct Entry: Codable, Equatable {
+    struct Entry: Codable, Equatable, Sendable {
         /// Finds the file again after it is moved or renamed.
         var bookmark: Data?
         var starred: Date?
@@ -53,7 +53,7 @@ final class Library {
         var isEmpty: Bool { starred == nil && labels.isEmpty }
     }
 
-    private struct Stored: Codable {
+    private struct Stored: Codable, Sendable {
         var version = 1
         var labels: [ImageLabel] = []
         var entries: [String: Entry] = [:]
@@ -61,7 +61,14 @@ final class Library {
 
     private(set) var labels: [ImageLabel] = []
     private(set) var entries: [String: Entry] = [:]
+    /// Grows with every change. Views that read it are drawn again after a change.
+    private(set) var version = 0
     @ObservationIgnored private let file: URL
+    /// The sorted lists, until the next change.
+    @ObservationIgnored private var lists: [String: [String]] = [:]
+    @ObservationIgnored private var isWriteDue = false
+    /// Writes the file one change after another, away from the window.
+    nonisolated private static let writer = DispatchQueue(label: "com.alorak.alview.library", qos: .utility)
 
     nonisolated static var defaultFile: URL {
         URL.applicationSupportDirectory.appending(path: "alview/library.json")
@@ -85,19 +92,31 @@ final class Library {
 
     /// Newest first.
     var starred: [String] {
-        entries.compactMap { path, entry in entry.starred.map { (path, $0) } }
-            .sorted { ($1.1, $0.0) < ($0.1, $1.0) }
-            .map(\.0)
+        remembered("star") {
+            entries.compactMap { path, entry in entry.starred.map { (path, $0) } }
+                .sorted { ($1.1, $0.0) < ($0.1, $1.0) }
+                .map(\.0)
+        }
     }
 
     /// The pictures with this label, or with any label. Newest first.
     func labelled(_ label: String?) -> [String] {
-        entries.compactMap { path, entry -> (String, Date)? in
-            let date = label.map { entry.labels[$0] } ?? entry.labels.values.min()
-            return date.map { (path, $0) }
+        remembered("label:" + (label ?? "")) {
+            entries.compactMap { path, entry -> (String, Date)? in
+                let date = label.map { entry.labels[$0] } ?? entry.labels.values.min()
+                return date.map { (path, $0) }
+            }
+            .sorted { ($1.1, $0.0) < ($0.1, $1.0) }
+            .map(\.0)
         }
-        .sorted { ($1.1, $0.0) < ($0.1, $1.0) }
-        .map(\.0)
+    }
+
+    private func remembered(_ key: String, _ make: () -> [String]) -> [String] {
+        _ = version
+        if let list = lists[key] { return list }
+        let list = make()
+        lists[key] = list
+        return list
     }
 
     func isStarred(_ path: String) -> Bool { entries[path]?.starred != nil }
@@ -109,7 +128,7 @@ final class Library {
         return labels.filter { given[$0.id] != nil }
     }
 
-    func count(_ label: String) -> Int { entries.values.count { $0.labels[label] != nil } }
+    func count(_ label: String) -> Int { labelled(label).count }
 
     // MARK: Changing
 
@@ -215,12 +234,38 @@ final class Library {
         try? URL(fileURLWithPath: path).bookmarkData()
     }
 
+    /// After a change. The file is written a moment later, away from the window, so
+    /// that pressing S does not wait for it and several changes are written at once.
     private func save() {
+        version &+= 1
+        lists.removeAll()
+        guard !isWriteDue else { return }
+        isWriteDue = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            self?.write()
+        }
+    }
+
+    /// Writes the changes now and waits until they are on disk, for example before alview quits.
+    func saveNow() {
+        write()
+        Self.writer.sync {}
+    }
+
+    private func write() {
+        guard isWriteDue else { return }
+        isWriteDue = false
+        let stored = Stored(labels: labels, entries: entries), file = file
+        Self.writer.async { Self.store(stored, in: file) }
+    }
+
+    nonisolated private static func store(_ stored: Stored, in file: URL) {
         do {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
-            try encoder.encode(Stored(labels: labels, entries: entries)).write(to: file, options: .atomic)
+            try encoder.encode(stored).write(to: file, options: .atomic)
         } catch {
             NSLog("alview: could not save the library: \(error)")
         }

@@ -31,6 +31,7 @@ final class WindowTests: XCTestCase {
 
     override func tearDown() async throws {
         window.orderOut(nil)
+        model.library.saveNow()
         try FileManager.default.removeItem(at: folder)
     }
 
@@ -112,6 +113,23 @@ final class WindowTests: XCTestCase {
         try await until { shown() == 9000 }
         model.canvas.fit()
         XCTAssertTrue(model.fits)
+    }
+
+    func testPicturesThatAreGoneAreNotListed() async throws {
+        let one = try picture("Tatil/1.jpg", 60, 40), two = try picture("Notlar/2.jpg", 60, 40)
+        model.library.toggleStar(one)
+        model.library.toggleStar(two)
+        model.openTab(.star)
+        try await until { self.model.items.count == 2 }
+        let data = try Data(contentsOf: URL(fileURLWithPath: two))
+        try FileManager.default.removeItem(atPath: two)
+        model.refresh()
+        try await until { self.model.items == [one] }
+        XCTAssertEqual(model.starredCount, 1)
+        XCTAssertEqual(model.library.starred.count, 2, "the star is kept")
+        try data.write(to: URL(fileURLWithPath: two))
+        model.refresh()
+        try await until { self.model.items.count == 2 && self.model.starredCount == 2 }
     }
 
     func testTheSheetFollowsThePicture() async throws {

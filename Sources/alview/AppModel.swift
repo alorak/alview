@@ -45,7 +45,13 @@ final class AppModel {
     /// Folders and the lists of stars and labels each keep their own order.
     private var folderSort = ListSort(stored: UserDefaults.standard.string(forKey: "sort.folder")) ?? ListSort(.name)
     private var markedSort = ListSort(stored: UserDefaults.standard.string(forKey: "sort.marked")) ?? ListSort(.added)
-    private var info: [String: ListSort.FileInfo] = [:]
+    private var info: [String: ListSort.FileInfo] = [:] { didSet { filesVersion &+= 1 } }
+    /// Starred or labelled pictures whose files are gone: to the Trash in Finder, or on a
+    /// disk that is not connected. They keep their stars and labels but are not listed.
+    private(set) var missing: Set<String> = [] { didSet { filesVersion &+= 1 } }
+    /// Changes with `info` and `missing`, so that the list of stars or labels is sorted again.
+    private var filesVersion = 0
+    @ObservationIgnored private var markedCache: (key: MarkedKey, items: [String])?
     var isFullScreen = false { didSet { canvas.isBare = isFullScreen } }
     var isLabelPickerOpen = false { didSet { if !isLabelPickerOpen { isNamingLabel = false } } }
     var isAboutOpen = false
@@ -76,13 +82,28 @@ final class AppModel {
     }
 
     /// The pictures of the open tab.
-    var items: [String] {
-        switch tab {
-        case .folder: folderItems
-        case .star: markedSort.apply(to: library.starred, info: info)
-        case .label: markedSort.apply(to: library.labelled(labelFilter), info: info)
-        }
+    var items: [String] { tab == .folder ? folderItems : marked }
+
+    private struct MarkedKey: Equatable {
+        var tab: Tab, label: String?, sort: ListSort, library: Int, files: Int
     }
+
+    /// The pictures with a star or a label. They are sorted again only after a change,
+    /// not each time the window asks for them.
+    private var marked: [String] {
+        let key = MarkedKey(tab: tab, label: tab == .label ? labelFilter : nil, sort: markedSort,
+                            library: library.version, files: filesVersion)
+        if let markedCache, markedCache.key == key { return markedCache.items }
+        let paths = tab == .star ? library.starred : library.labelled(labelFilter)
+        let items = markedSort.apply(to: paths.filter { !missing.contains($0) }, info: info)
+        markedCache = (key, items)
+        return items
+    }
+
+    /// For the tabs and the label rows of the sidebar.
+    var starredCount: Int { library.starred.count { !missing.contains($0) } }
+
+    func labelledCount(_ label: String?) -> Int { library.labelled(label).count { !missing.contains($0) } }
 
     /// What the star, label and file commands act on.
     var subject: String? { isBrowsing ? browsed : current }
@@ -110,12 +131,15 @@ final class AppModel {
     /// The orders that make sense for the open tab.
     var sortKeys: [ListSort.Key] { ListSort.Key.allCases.filter { $0 != .added || tab != .folder } }
 
-    /// Reads the dates and sizes of the pictures with a star or a label.
+    /// Reads the dates and sizes of the pictures with a star or a label, and which are gone.
     func refreshMarked() {
         let paths = Array(library.entries.keys)
         Task {
-            let found = await Task.detached(priority: .userInitiated) { ListSort.info(of: paths) }.value
+            let (found, gone) = await Task.detached(priority: .userInitiated) {
+                (ListSort.info(of: paths), ImageFiles.missing(paths))
+            }.value
             add(found)
+            if gone != missing { missing = gone }
             settle()
         }
     }

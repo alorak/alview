@@ -29,6 +29,7 @@ final class LibraryTests: XCTestCase {
         library.toggle(red.id, a)
         library.toggle(red.id, b)
         library.toggle(blue.id, b)
+        library.saveNow()
 
         let again = Library(file: file)
         XCTAssertEqual(again.starred, [a])
@@ -64,7 +65,9 @@ final class LibraryTests: XCTestCase {
     func testKeepsAFileItCannotRead() throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("broken".utf8).write(to: file)
-        Library(file: file).addLabel(name: "R", color: .red)
+        let library = Library(file: file)
+        library.addLabel(name: "R", color: .red)
+        library.saveNow()
         let names = try FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)
         XCTAssertEqual(names.count, 2)
     }
