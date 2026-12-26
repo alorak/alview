@@ -1,0 +1,238 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
+    let model: AppModel
+    private(set) var window: NSWindow!
+    private var keyMonitor: Any?
+
+    init(library: Library) {
+        model = AppModel(library: library)
+        super.init()
+    }
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSWindow.allowsAutomaticWindowTabbing = false
+        NSApp.mainMenu = makeMenu()
+
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 780),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                          backing: .buffered, defer: false)
+        window.title = "alview"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: 720, height: 460)
+        window.collectionBehavior = .fullScreenPrimary
+        window.delegate = self
+        placeWindowButtons()
+        let content = NSHostingView(rootView: RootView(model: model))
+        content.sizingOptions = []
+        // Our own bar fills the title bar. Otherwise lists would scroll on underneath it.
+        content.safeAreaRegions = []
+        window.contentView = content
+        window.center()
+        window.setFrameAutosaveName("main")
+
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated { self?.handle(event) ?? false } ? nil : event
+        }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        model.open(urls)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        model.refreshFolder()
+        model.followMovedFiles()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    // MARK: Window
+
+    /// An empty toolbar makes the title bar as tall as ours, which centres the window buttons.
+    private func placeWindowButtons() {
+        window.toolbar = NSToolbar()
+        window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .none
+    }
+
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { model.undo }
+
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        window.toolbar = nil
+        model.isFullScreen = true
+    }
+
+    func windowWillExitFullScreen(_ notification: Notification) {
+        model.isFullScreen = false
+        placeWindowButtons()
+    }
+
+    // MARK: Keys
+
+    /// Plain keys, which would otherwise be typed into nothing.
+    private func handle(_ event: NSEvent) -> Bool {
+        guard event.window === window, !(window.firstResponder is NSText),
+              event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+        switch event.specialKey {
+        case .leftArrow where model.isBrowsing: model.moveInList(columns: -1); return true
+        case .rightArrow where model.isBrowsing: model.moveInList(columns: 1); return true
+        case .upArrow where model.isBrowsing: model.moveInList(rows: -1); return true
+        case .downArrow where model.isBrowsing: model.moveInList(rows: 1); return true
+        case .carriageReturn where model.isBrowsing, .enter where model.isBrowsing:
+            if let path = model.browsed { model.select(path) }
+            return true
+        case .leftArrow, .upArrow, .pageUp: model.step(-1); return true
+        case .rightArrow, .downArrow, .pageDown: model.step(1); return true
+        case .home: model.goToEnd(first: true); return true
+        case .end: model.goToEnd(first: false); return true
+        case .delete, .backspace: if !event.isARepeat { trash() }; return true
+        default: break
+        }
+        if event.keyCode == 53 {
+            if model.isFullScreen { window.toggleFullScreen(nil) } else { model.toggleBrowsing() }
+            return true
+        }
+        switch event.charactersIgnoringModifiers?.lowercased() {
+        case " ": if model.isBrowsing { if let path = model.browsed { model.select(path) } } else { model.step(1) }
+        case "s": if !event.isARepeat { model.toggleStar() }
+        case "l": openLabels()
+        case "r": if !event.isARepeat { rename() }
+        case "b": model.showsSidebar.toggle()
+        case let key?:
+            guard let number = Int(key), (1...9).contains(number) else { return false }
+            if !event.isARepeat { model.toggleLabel(at: number - 1) }
+        default: return false
+        }
+        return true
+    }
+
+    // MARK: Menu
+
+    @objc private func showAbout() {
+        window.makeKeyAndOrderFront(nil)
+        model.isLabelPickerOpen = false
+        model.isAboutOpen = true
+    }
+    @objc private func openFile() { model.chooseFile() }
+    @objc private func reveal() { if let path = model.subject { model.reveal(path) } }
+    @objc private func rename() { if let path = model.subject { model.askForName(path) } }
+    @objc private func trash() { if let path = model.subject { model.trash(path) } }
+    /// ⌘C, when no text field takes it.
+    @objc func copy(_ sender: Any?) { if let path = model.subject { model.copy(path) } }
+    @objc private func copyPath() { if let path = model.subject { model.copyPath(path) } }
+    @objc private func previous() { model.step(-1) }
+    @objc private func next() { model.step(1) }
+    @objc private func star() { model.toggleStar() }
+    @objc private func openLabels() { if model.current != nil, !model.isFullScreen, !model.isBrowsing { model.isLabelPickerOpen = true } }
+    @objc private func zoomIn() { model.canvas.zoom(by: 1.25) }
+    @objc private func zoomOut() { model.canvas.zoom(by: 0.8) }
+    @objc private func fit() { model.canvas.fit() }
+    @objc private func actualSize() { model.canvas.actualSize() }
+    @objc private func browse() { model.toggleBrowsing() }
+    @objc private func toggleSidebar() { model.showsSidebar.toggle() }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        // Nothing behind the About window may change.
+        if window.attachedSheet != nil { return false }
+        switch item.action {
+        case #selector(previous): return model.canStep(-1)
+        case #selector(next): return model.canStep(1)
+        case #selector(star):
+            let isStarred = model.subject.map { model.library.isStarred($0) } ?? false
+            item.title = isStarred ? L("Yıldızı Kaldır", "Remove Star") : L("Yıldızla", "Star")
+            return model.subject != nil
+        case #selector(openLabels): return model.current != nil && !model.isFullScreen && !model.isBrowsing
+        case #selector(copy(_:)), #selector(copyPath), #selector(rename), #selector(trash), #selector(reveal):
+            return model.subject != nil
+        case #selector(browse):
+            item.title = model.isBrowsing ? L("Görsele Dön", "Back to Picture") : L("Bütün Görselleri Göster", "Show All Pictures")
+            return model.current != nil
+        case #selector(zoomIn), #selector(zoomOut), #selector(fit), #selector(actualSize):
+            return model.current != nil && !model.isBrowsing
+        case #selector(toggleSidebar):
+            item.title = model.showsSidebar ? L("Kenar Çubuğunu Gizle", "Hide Sidebar") : L("Kenar Çubuğunu Göster", "Show Sidebar")
+            return !model.isFullScreen
+        default: return true
+        }
+    }
+
+    private func makeMenu() -> NSMenu {
+        let main = NSMenu()
+        @discardableResult
+        func add(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
+            let menu = NSMenu(title: title)
+            menu.items = items
+            let holder = NSMenuItem()
+            holder.submenu = menu
+            main.addItem(holder)
+            return menu
+        }
+        func item(_ title: String, _ action: Selector?, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers
+            return item
+        }
+        let app = NSApplication.self
+        add("alview", [
+            item(L("alview Hakkında", "About alview"), #selector(showAbout)),
+            .separator(),
+            item(L("alview'u Gizle", "Hide alview"), #selector(app.hide(_:)), "h"),
+            item(L("Diğerlerini Gizle", "Hide Others"), #selector(app.hideOtherApplications(_:)), "h", [.command, .option]),
+            .separator(),
+            item(L("alview'dan Çık", "Quit alview"), #selector(app.terminate(_:)), "q"),
+        ])
+        add(L("Dosya", "File"), [
+            item(L("Aç…", "Open…"), #selector(openFile), "o"),
+            item(L("Finder'da Göster", "Show in Finder"), #selector(reveal), "r"),
+            .separator(),
+            item(L("Yeniden Adlandır…", "Rename…"), #selector(rename)),
+            item(L("Çöpe Taşı", "Move to Trash"), #selector(trash), "\u{8}"),
+            .separator(),
+            item(L("Kapat", "Close"), #selector(NSWindow.performClose(_:)), "w"),
+        ])
+        add(L("Düzen", "Edit"), [
+            item(L("Geri Al", "Undo"), Selector(("undo:")), "z"),
+            item(L("Yinele", "Redo"), Selector(("redo:")), "z", [.command, .shift]),
+            .separator(),
+            item(L("Kes", "Cut"), #selector(NSText.cut(_:)), "x"),
+            item(L("Kopyala", "Copy"), #selector(NSText.copy(_:)), "c"),
+            item(L("Yolu Kopyala", "Copy Path"), #selector(copyPath), "c", [.command, .option]),
+            item(L("Yapıştır", "Paste"), #selector(NSText.paste(_:)), "v"),
+            item(L("Tümünü Seç", "Select All"), #selector(NSText.selectAll(_:)), "a"),
+        ])
+        add(L("Görsel", "Picture"), [
+            item(L("Önceki", "Previous"), #selector(previous), "[" ),
+            item(L("Sonraki", "Next"), #selector(next), "]"),
+            .separator(),
+            item(L("Yıldızla", "Star"), #selector(star), "d"),
+            item(L("Etiketler…", "Labels…"), #selector(openLabels), "l"),
+        ])
+        add(L("Görüntü", "View"), [
+            item(L("Yakınlaştır", "Zoom In"), #selector(zoomIn), "+"),
+            item(L("Uzaklaştır", "Zoom Out"), #selector(zoomOut), "-"),
+            item(L("Pencereye Sığdır", "Fit to Window"), #selector(fit), "0"),
+            item(L("Gerçek Boyut", "Actual Size"), #selector(actualSize), "1"),
+            .separator(),
+            item(L("Bütün Görselleri Göster", "Show All Pictures"), #selector(browse), "g"),
+            item(L("Kenar Çubuğunu Gizle", "Hide Sidebar"), #selector(toggleSidebar), "b"),
+            item(L("Tam Ekran", "Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        ])
+        add(L("Pencere", "Window"), [
+            item(L("Küçült", "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item(L("Büyüt", "Zoom"), #selector(NSWindow.performZoom(_:))),
+        ])
+        NSApp.helpMenu = add(L("Yardım", "Help"), [item(L("Hakkında", "About"), #selector(showAbout))])
+        return main
+    }
+}

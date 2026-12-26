@@ -1,0 +1,66 @@
+<p align="center">
+  <img src="Resources/icon.svg" width="96" alt="alview simgesi">
+</p>
+
+<h1 align="center">alview</h1>
+
+<p align="center"><a href="README.md">English</a> · <b>Türkçe</b></p>
+
+<p align="center">
+  macOS için hızlı ve sade bir görsel görüntüleyici; yıldız ve renkli etiketlerle.<br>
+  Görsellerin bilgisayarından çıkmaz.
+</p>
+
+<p align="center">
+  <img src="docs/images/viewer-tr.png" width="860" alt="alview'da açık bir görsel; kenar çubuğunda Tatil etiketli görseller">
+</p>
+
+## Özellikler
+
+- JPEG, PNG, GIF (hareketli), WebP, HEIC, AVIF, TIFF, BMP, ICO, SVG ve macOS'in tanıdığı diğer görselleri açar; video açmaz
+- Kenar çubuğunda aynı klasördeki bütün görsellerin önizlemesi
+- Farklı klasörlerdeki görselleri bir araya getiren **yıldız** ve **renkli etiketler**
+- Etiket klasör gibi açılır: bütün görselleri yan yana görünür, birine girince ok tuşları o etiketin içinde kalır
+- Sağ tık menüsü: yeniden adlandır, çöpe taşı, kopyala, yolu kopyala, yıldızla, etiketle
+- Sistemine uyan açık ve koyu tema, Türkçe ve İngilizce
+
+<p align="center">
+  <img src="docs/images/label-tr.png" width="860" alt="Tatil etiketli bütün görseller yan yana">
+</p>
+
+## Tuşlar
+
+| İşlem | Tuş |
+| --- | --- |
+| Önceki / sonraki görsel | <kbd>←</kbd> / <kbd>→</kbd> ya da yana kaydırma |
+| Listenin bütün görselleri / geri | <kbd>Esc</kbd> ya da <kbd>⌘G</kbd> |
+| Yıldızla | <kbd>S</kbd> |
+| Etiketler | <kbd>L</kbd>; ilk dokuzu için <kbd>1</kbd>–<kbd>9</kbd> |
+| Yeniden adlandır | <kbd>R</kbd> |
+| Çöpe taşı | <kbd>⌫</kbd> |
+| Yeniden adlandırmayı ya da çöpe taşımayı geri al | <kbd>⌘Z</kbd> |
+| Kopyala / yolu kopyala | <kbd>⌘C</kbd> / <kbd>⌥⌘C</kbd> |
+| Yakınlaştır | <kbd>⌘+</kbd> / <kbd>⌘-</kbd>, iki parmak ya da çift tık |
+| Pencereye sığdır / gerçek boyut | <kbd>⌘0</kbd> / <kbd>⌘1</kbd> |
+| Kenar çubuğu | <kbd>B</kbd> |
+| Tam ekran | <kbd>⌃⌘F</kbd> |
+
+## Yıldız ve etiketler nerede durur?
+
+`~/Library/Application Support/alview/library.json` dosyasında. Görsellerin kendisi değişmez. Finder'da taşıdığın ya da adını değiştirdiğin görsel yıldızını ve etiketlerini korur.
+
+## Derleme
+
+macOS 14 veya üstü, Apple Silicon ve Xcode gerekir.
+
+```bash
+./scripts/build.sh          # out/alview.app
+./scripts/build.sh --dmg    # ayrıca .dmg
+swift test
+```
+
+Uygulama Apple onaylı değildir. macOS indirilen kopyayı engellerse: **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**.
+
+## Lisans
+
+[MIT](LICENSE) © 2026 Ali Orhun Akkirman
