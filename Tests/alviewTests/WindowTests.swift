@@ -114,6 +114,26 @@ final class WindowTests: XCTestCase {
         XCTAssertTrue(model.fits)
     }
 
+    func testTheSheetFollowsThePicture() async throws {
+        let big = try picture("Tatil/big.png", 3000, 2000)
+        model.open([URL(fileURLWithPath: big)])
+        try await until { self.model.zoomPercent < 40 && self.pageLayer?.contents != nil }
+        let sheet = try XCTUnwrap(model.canvas.subviews.first { "\(type(of: $0))" == "SheetView" })
+        let page = try XCTUnwrap(pageLayer?.delegate as? NSView)
+        func follows() -> Bool {
+            let shown = page.convert(page.bounds, to: model.canvas).intersection(model.canvas.bounds)
+            return !sheet.isHidden && abs(sheet.frame.minX - shown.minX) < 1 && abs(sheet.frame.maxY - shown.maxY) < 1
+                && abs(sheet.frame.width - shown.width) < 1 && abs(sheet.frame.height - shown.height) < 1
+        }
+        try await until { follows() }
+        model.canvas.actualSize()
+        try await until { follows() && self.sheetCovers(sheet) }
+        model.canvas.fit()
+        try await until { follows() }
+    }
+
+    private func sheetCovers(_ sheet: NSView) -> Bool { sheet.frame == model.canvas.bounds }
+
     func testRightClickMenu() async throws {
         let one = try picture("Tatil/1.jpg", 300, 200), two = try picture("Tatil/2.jpg", 300, 200), ten = try picture("Tatil/10.jpg", 300, 200)
         model.pasteboard = NSPasteboard.withUniqueName()

@@ -8,8 +8,9 @@ final class CanvasView: NSView {
     /// Called when a picture is on screen (true) or cannot be read (false).
     var onLoad: (Bool) -> Void = { _ in }
     /// Without the space around the picture, for full screen.
-    var isBare = false { didSet { needsLayout = true; needsDisplay = true } }
+    var isBare = false { didSet { sheet.isBare = isBare; needsLayout = true; needsDisplay = true } }
 
+    private let sheet = SheetView()
     private let scroll = CanvasScrollView()
     private let page = NSView()
     private var picture: Picture?
@@ -41,6 +42,8 @@ final class CanvasView: NSView {
         scroll.isHidden = true
         scroll.onStep = { [weak self] in self?.onStep($0) }
         scroll.onDoubleClick = { [weak self] in self?.toggleFit(at: $0) }
+        sheet.isHidden = true
+        addSubview(sheet)
         addSubview(scroll)
 
         scroll.contentView.postsBoundsChangedNotifications = true
@@ -79,13 +82,14 @@ final class CanvasView: NSView {
         picture = nil
         page.layer?.contents = nil
         scroll.isHidden = true
-        needsDisplay = true
+        sheet.isHidden = true
     }
 
     private func present(_ picture: Picture) {
         self.picture = picture
         fits = true
         setContents(picture.image)
+        sheet.hasAlpha = picture.hasAlpha
         scroll.isHidden = false
         page.frame = CGRect(origin: .zero, size: picture.size)
         applyFit()
@@ -193,7 +197,7 @@ final class CanvasView: NSView {
 
     @objc private func moved() {
         guard picture != nil else { return }
-        needsDisplay = true
+        placeSheet()
         onZoom(Int((scroll.magnification * 100).rounded()), fits)
         loadDetailIfNeeded()
     }
@@ -208,43 +212,118 @@ final class CanvasView: NSView {
 
     override func viewDidChangeEffectiveAppearance() { needsDisplay = true }
 
-    /// The background, and a sheet behind the picture for its transparent parts.
+    /// The background with its dots. It is drawn again only when the window
+    /// changes size or colours, not while the picture moves.
     override func draw(_ dirtyRect: NSRect) {
-        (isBare ? NSColor.black : Theme.canvas).setFill()
-        bounds.fill()
-        if !isBare {
-            Theme.canvasDot.setFill()
-            for x in stride(from: 9.5, to: bounds.width, by: 19) {
-                for y in stride(from: 9.5, to: bounds.height, by: 19) {
-                    NSBezierPath(ovalIn: CGRect(x: x - 0.8, y: bounds.height - y - 0.8, width: 1.6, height: 1.6)).fill()
-                }
-            }
+        if isBare {
+            NSColor.black.setFill()
+            dirtyRect.fill()
+            return
         }
-        guard let picture else { return }
-        let sheet = convert(page.bounds, from: page).intersection(bounds)
-        guard !sheet.isEmpty else { return }
-        if !isBare {
-            NSGraphicsContext.saveGraphicsState()
-            let shadow = NSShadow()
-            shadow.shadowColor = NSColor(hex: 0x1a2942).withAlphaComponent(effectiveAppearance.isDark ? 0.8 : 0.22)
-            shadow.shadowBlurRadius = 14
-            shadow.shadowOffset = NSSize(width: 0, height: -4)
-            shadow.set()
-            Theme.checkLight.setFill()
-            sheet.insetBy(dx: 1, dy: 1).fill()
-            NSGraphicsContext.restoreGraphicsState()
+        Theme.canvas.setFill()
+        dirtyRect.fill()
+        NSGraphicsContext.saveGraphicsState()
+        // The dots start at the top left corner, whatever the height.
+        NSGraphicsContext.current?.patternPhase = NSPoint(x: 0, y: bounds.height)
+        Self.dots(dark: effectiveAppearance.isDark).setFill()
+        dirtyRect.fill()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// Lays the sheet under the visible part of the picture.
+    private func placeSheet() {
+        guard let picture else { return sheet.isHidden = true }
+        let frame = convert(page.bounds, from: page).intersection(bounds)
+        sheet.isHidden = frame.isEmpty || (isBare && !picture.hasAlpha)
+        guard !sheet.isHidden, sheet.frame != frame else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        sheet.frame = frame
+        CATransaction.commit()
+    }
+
+    private static var dotPatterns: [Bool: NSColor] = [:]
+
+    /// One dot every 19 points, as a pattern that fills the background in one go.
+    private static func dots(dark: Bool) -> NSColor {
+        if let pattern = dotPatterns[dark] { return pattern }
+        let color = Theme.canvasDot.usingColorSpace(.sRGB) ?? .gray
+        let image = NSImage(size: NSSize(width: 19, height: 19), flipped: true) { _ in
+            color.setFill()
+            NSBezierPath(ovalIn: CGRect(x: 9.5 - 0.8, y: 9.5 - 0.8, width: 1.6, height: 1.6)).fill()
+            return true
         }
-        guard picture.hasAlpha else { return }
-        Theme.checkLight.setFill()
-        sheet.fill()
-        Theme.checkDark.setFill()
+        let pattern = NSColor(patternImage: image)
+        dotPatterns[dark] = pattern
+        return pattern
+    }
+}
+
+/// White under a photo and a checkerboard under the transparent parts of a picture,
+/// with a shadow around it. It is a layer of its own, so moving and zooming the
+/// picture only moves it, and nothing is drawn again.
+private final class SheetView: NSView {
+    var hasAlpha = false { didSet { if hasAlpha != oldValue { needsDisplay = true } } }
+    var isBare = false { didSet { if isBare != oldValue { needsDisplay = true } } }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    /// The clicks go to the picture above it.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidChangeEffectiveAppearance() { needsDisplay = true }
+
+    override func updateLayer() {
+        guard let layer else { return }
+        let isDark = effectiveAppearance.isDark
+        var fill = CGColor(gray: 1, alpha: 1)
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            fill = (hasAlpha ? Self.checkerboard(dark: isDark) : Theme.checkLight).cgColor
+        }
+        layer.backgroundColor = fill
+        layer.shadowColor = NSColor(hex: 0x1a2942).cgColor
+        layer.shadowOpacity = isBare ? 0 : isDark ? 0.8 : 0.22
+        layer.shadowRadius = 7
+        layer.shadowOffset = CGSize(width: 0, height: -4)
+        updateShadowPath()
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        updateShadowPath()
+    }
+
+    /// With a path the shadow costs nothing to draw.
+    private func updateShadowPath() {
+        layer?.shadowPath = CGPath(rect: bounds.insetBy(dx: 1, dy: 1), transform: nil)
+    }
+
+    private static var checkerboards: [Bool: NSColor] = [:]
+
+    private static func checkerboard(dark: Bool) -> NSColor {
+        if let pattern = checkerboards[dark] { return pattern }
+        let light = Theme.checkLight.usingColorSpace(.sRGB) ?? .white
+        let darker = Theme.checkDark.usingColorSpace(.sRGB) ?? .lightGray
         let side: CGFloat = 9
-        for row in 0...Int(sheet.height / side) {
-            for column in 0...Int(sheet.width / side) where (row + column).isMultiple(of: 2) {
-                CGRect(x: sheet.minX + CGFloat(column) * side, y: sheet.maxY - CGFloat(row + 1) * side, width: side, height: side)
-                    .intersection(sheet).fill()
-            }
+        let image = NSImage(size: NSSize(width: side * 2, height: side * 2), flipped: false) { rect in
+            light.setFill()
+            rect.fill()
+            darker.setFill()
+            NSRect(x: 0, y: side, width: side, height: side).fill()
+            NSRect(x: side, y: 0, width: side, height: side).fill()
+            return true
         }
+        let pattern = NSColor(patternImage: image)
+        checkerboards[dark] = pattern
+        return pattern
     }
 }
 
