@@ -22,7 +22,9 @@
 - Farklı klasörlerdeki görselleri bir araya getiren **yıldız** ve **renkli etiketler**
 - Etiket klasör gibi açılır: bütün görselleri yan yana görünür, birine girince ok tuşları o etiketin içinde kalır
 - Izgarayı ada, tarihe ya da dosya boyutuna göre sırala; ok tuşları da aynı sırayı izler
-- Sağ tık menüsü: yeniden adlandır, çöpe taşı, kopyala, yolu kopyala, yıldızla, etiketle
+- Sağ tık menüsü: yeniden adlandır, çöpe taşı, kopyala, yolu kopyala, yıldızla, etiketle, döndür, bilgi al
+- Döndürmek yalnızca alview'un görseli nasıl gösterdiğini değiştirir; dosya olduğu gibi kalır
+- Bilgi Al; boyutları, dosya boyutunu, tarihleri, kamerayı, objektifi, pozlamayı ve konumu gösterir
 - Sistemine uyan açık ve koyu tema, Türkçe ve İngilizce
 
 <p align="center">
@@ -39,9 +41,12 @@
 | Etiketler | <kbd>L</kbd>; ilk dokuzu için <kbd>1</kbd>–<kbd>9</kbd> |
 | Yeniden adlandır | <kbd>R</kbd> |
 | Çöpe taşı | <kbd>⌘⌫</kbd> |
+| Sağa / sola döndür | <kbd>⌘R</kbd> / <kbd>⇧⌘R</kbd> |
+| Bilgi al (herhangi bir tuş kapatır) | <kbd>⌘I</kbd> |
+| Finder'da göster | <kbd>⌥⌘R</kbd> |
 | Yeniden adlandırmayı ya da çöpe taşımayı geri al | <kbd>⌘Z</kbd> |
 | Kopyala / yolu kopyala | <kbd>⌘C</kbd> / <kbd>⌥⌘C</kbd> |
-| Yakınlaştır | <kbd>⌘+</kbd> / <kbd>⌘-</kbd>, iki parmak ya da çift tık |
+| Yakınlaştır | <kbd>⌘+</kbd> ya da <kbd>⌘=</kbd> / <kbd>⌘-</kbd>, iki parmak ya da çift tık |
 | Pencereye sığdır / gerçek boyut | <kbd>⌘0</kbd> / <kbd>⌘1</kbd> |
 | Kenar çubuğu | <kbd>B</kbd> |
 | Tam ekran | <kbd>⌃⌘F</kbd> |

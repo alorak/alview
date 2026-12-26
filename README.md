@@ -22,7 +22,9 @@
 - **Stars** and **coloured labels** that collect pictures from different folders
 - A label opens like a folder: all its pictures side by side, and inside one the arrow keys stay in that label
 - Sort the grid by name, date or file size; the arrow keys follow the same order
-- Right-click menu: rename, move to Trash, copy, copy path, star and label
+- Right-click menu: rename, move to Trash, copy, copy path, star, label, rotate and Get Info
+- Rotating only changes how alview shows a picture; the file stays as it is
+- Get Info shows the dimensions, file size, dates, camera, lens, exposure and location
 - Light and dark theme, English and Turkish, following your system
 
 <p align="center">
@@ -39,9 +41,12 @@
 | Labels | <kbd>L</kbd>, or <kbd>1</kbd>–<kbd>9</kbd> for the first nine |
 | Rename | <kbd>R</kbd> |
 | Move to Trash | <kbd>⌘⌫</kbd> |
+| Rotate right / left | <kbd>⌘R</kbd> / <kbd>⇧⌘R</kbd> |
+| Get Info (any key closes it) | <kbd>⌘I</kbd> |
+| Show in Finder | <kbd>⌥⌘R</kbd> |
 | Undo renaming or moving to Trash | <kbd>⌘Z</kbd> |
 | Copy / copy path | <kbd>⌘C</kbd> / <kbd>⌥⌘C</kbd> |
-| Zoom | <kbd>⌘+</kbd> / <kbd>⌘-</kbd>, pinch or double-click |
+| Zoom | <kbd>⌘+</kbd> or <kbd>⌘=</kbd> / <kbd>⌘-</kbd>, pinch or double-click |
 | Fit to window / actual size | <kbd>⌘0</kbd> / <kbd>⌘1</kbd> |
 | Sidebar | <kbd>B</kbd> |
 | Full screen | <kbd>⌃⌘F</kbd> |
