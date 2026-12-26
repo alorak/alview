@@ -16,6 +16,15 @@ final class Picture: @unchecked Sendable {
     }
 
     var hasAlpha: Bool { ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) }
+
+    /// The same picture turned clockwise by quarter turns.
+    func turned(_ turns: Int) -> Picture? {
+        let turns = ImageLoader.normal(turns)
+        guard turns != 0 else { return self }
+        guard let image = ImageLoader.turn(image, turns) else { return nil }
+        let size = turns.isMultiple(of: 2) ? size : CGSize(width: size.height, height: size.width)
+        return Picture(image: image, size: size, isVector: isVector, isAnimated: isAnimated)
+    }
     /// Whether decoding the file again can give more detail.
     var isReduced: Bool { !isVector && CGFloat(max(image.width, image.height)) < max(size.width, size.height) - 1 }
 }
@@ -29,35 +38,37 @@ enum ImageLoader {
     private static let thumbnailQueue = queue(6, .userInitiated)
     private static let preloadQueue = queue(2, .utility)
 
-    static func cached(_ path: String, maxPixel: Int) -> Picture? {
-        pictures.object(forKey: key(path, maxPixel))
+    static func cached(_ path: String, maxPixel: Int, turns: Int = 0) -> Picture? {
+        pictures.object(forKey: key(path, maxPixel, turns))
     }
 
-    static func picture(_ path: String, maxPixel: Int) -> Picture? {
-        let key = key(path, maxPixel)
+    /// `turns` turns the picture clockwise, as it was turned in alview.
+    static func picture(_ path: String, maxPixel: Int, turns: Int = 0) -> Picture? {
+        let key = key(path, maxPixel, turns)
         if let hit = pictures.object(forKey: key) { return hit }
-        guard let picture = decode(path, maxPixel: maxPixel) else { return nil }
+        let made = normal(turns) == 0 ? decode(path, maxPixel: maxPixel) : picture(path, maxPixel: maxPixel)?.turned(turns)
+        guard let picture = made else { return nil }
         pictures.setObject(picture, forKey: key, cost: picture.image.bytesPerRow * picture.image.height)
         return picture
     }
 
     /// Decodes the neighbours early, so that moving on is instant.
-    static func preload(_ paths: [String], maxPixel: Int) {
+    static func preload(_ paths: [(path: String, turns: Int)], maxPixel: Int) {
         preloadQueue.cancelAllOperations()
-        for path in paths {
-            preloadQueue.addOperation { _ = picture(path, maxPixel: maxPixel) }
+        for (path, turns) in paths {
+            preloadQueue.addOperation { _ = picture(path, maxPixel: maxPixel, turns: turns) }
         }
     }
 
-    static func thumbnail(_ path: String, maxPixel: Int) async -> CGImage? {
+    static func thumbnail(_ path: String, maxPixel: Int, turns: Int = 0) async -> CGImage? {
         let cancelled = Flag()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { done in
                 thumbnailQueue.addOperation {
                     guard !cancelled.isSet else { return done.resume(returning: nil) }
-                    let key = key(path, maxPixel)
+                    let key = key(path, maxPixel, turns)
                     if let hit = thumbnails.object(forKey: key) { return done.resume(returning: hit.image) }
-                    let picture = decode(path, maxPixel: maxPixel)
+                    let picture = decode(path, maxPixel: maxPixel)?.turned(turns)
                     if let picture {
                         thumbnails.setObject(picture, forKey: key, cost: picture.image.bytesPerRow * picture.image.height)
                     }
@@ -118,9 +129,33 @@ enum ImageLoader {
     private static func width(_ source: CGImageSource, _ index: Int) -> CGFloat { size(source, index)?.width ?? 0 }
 
     /// Contains the date of the file, so that an edited picture is read again.
-    private static func key(_ path: String, _ maxPixel: Int) -> NSString {
+    private static func key(_ path: String, _ maxPixel: Int, _ turns: Int) -> NSString {
         let date = (try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate]) as? Date
-        return "\(maxPixel)|\(date?.timeIntervalSince1970 ?? 0)|\(path)" as NSString
+        return "\(maxPixel)|\(normal(turns))|\(date?.timeIntervalSince1970 ?? 0)|\(path)" as NSString
+    }
+
+    /// 0 to 3 quarter turns.
+    static func normal(_ turns: Int) -> Int { (turns % 4 + 4) % 4 }
+
+    /// Draws the picture turned clockwise by quarter turns.
+    static func turn(_ image: CGImage, _ turns: Int) -> CGImage? {
+        let turns = normal(turns)
+        guard turns != 0 else { return image }
+        let width = turns.isMultiple(of: 2) ? image.width : image.height
+        let height = turns.isMultiple(of: 2) ? image.height : image.width
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            ?? CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.interpolationQuality = .none
+        // The y axis points up, so a negative angle turns clockwise.
+        context.translateBy(x: CGFloat(width) / 2, y: CGFloat(height) / 2)
+        context.rotate(by: -CGFloat(turns) * .pi / 2)
+        context.draw(image, in: CGRect(x: -CGFloat(image.width) / 2, y: -CGFloat(image.height) / 2,
+                                       width: CGFloat(image.width), height: CGFloat(image.height)))
+        return context.makeImage()
     }
 
     private static func cache(megabytes: Int) -> NSCache<NSString, Picture> {

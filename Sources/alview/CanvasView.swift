@@ -15,6 +15,8 @@ final class CanvasView: NSView {
     private let page = NSView()
     private var picture: Picture?
     private var path: String?
+    /// Quarter turns clockwise, as the picture was turned in alview.
+    private var turns = 0
     private var fits = true
     private var generation = 0
     private var isLoadingDetail = false
@@ -62,17 +64,20 @@ final class CanvasView: NSView {
 
     // MARK: Showing
 
-    func show(_ path: String?) {
+    func show(_ path: String?, turns: Int = 0) {
         generation += 1
         isLoadingDetail = false
         self.path = path
+        self.turns = turns
         guard let path else { return clear() }
         let pixels = screenPixels
-        if let ready = ImageLoader.cached(path, maxPixel: pixels) { return present(ready) }
+        if let ready = ImageLoader.cached(path, maxPixel: pixels, turns: turns) { return present(ready) }
         // The old picture stays until the new one is ready, so nothing flashes.
         let mine = generation
         Task {
-            let picture = await Task.detached(priority: .userInitiated) { ImageLoader.picture(path, maxPixel: pixels) }.value
+            let picture = await Task.detached(priority: .userInitiated) {
+                ImageLoader.picture(path, maxPixel: pixels, turns: turns)
+            }.value
             guard mine == self.generation else { return }
             if let picture { self.present(picture) } else { self.clear(); self.onLoad(false) }
         }
@@ -106,11 +111,11 @@ final class CanvasView: NSView {
 
     private func animate() {
         guard let path else { return }
-        let mine = generation
+        let mine = generation, turns = turns
         CGAnimateImageAtURLWithBlock(URL(fileURLWithPath: path) as CFURL, nil) { [weak self] _, frame, stop in
             MainActor.assumeIsolated {
                 guard let self, self.generation == mine else { stop.pointee = true; return }
-                self.setContents(frame)
+                self.setContents(turns == 0 ? frame : ImageLoader.turn(frame, turns) ?? frame)
             }
         }
     }
@@ -122,10 +127,10 @@ final class CanvasView: NSView {
         guard shown > CGFloat(picture.image.width) * 1.05, picture.image.width < ImageLoader.largest,
               picture.image.height < ImageLoader.largest else { return }
         isLoadingDetail = true
-        let mine = generation
+        let mine = generation, turns = turns
         Task {
             let whole = await Task.detached(priority: .userInitiated) {
-                ImageLoader.decode(path, maxPixel: ImageLoader.largest)
+                ImageLoader.decode(path, maxPixel: ImageLoader.largest)?.turned(turns)
             }.value
             guard mine == self.generation, let whole else { return }
             self.picture = whole

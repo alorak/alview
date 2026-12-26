@@ -50,7 +50,9 @@ final class Library {
         var starred: Date?
         /// Label id → when it was given.
         var labels: [String: Date] = [:]
-        var isEmpty: Bool { starred == nil && labels.isEmpty }
+        /// Quarter turns clockwise. The file itself is not changed.
+        var rotation: Int?
+        var isEmpty: Bool { starred == nil && labels.isEmpty && rotation == nil }
     }
 
     private struct Stored: Codable, Sendable {
@@ -130,10 +132,21 @@ final class Library {
 
     func count(_ label: String) -> Int { labelled(label).count }
 
+    /// Quarter turns clockwise, 0 to 3.
+    func rotation(of path: String) -> Int { entries[path]?.rotation ?? 0 }
+
     // MARK: Changing
 
     func toggleStar(_ path: String) {
         change(path) { $0.starred = $0.starred == nil ? .now : nil }
+    }
+
+    /// Turns a picture clockwise (1) or anticlockwise (-1). Only alview shows it turned.
+    func rotate(_ path: String, by turns: Int) {
+        change(path) {
+            let rotation = ImageLoader.normal(($0.rotation ?? 0) + turns)
+            $0.rotation = rotation == 0 ? nil : rotation
+        }
     }
 
     func toggle(_ label: String, _ path: String) {

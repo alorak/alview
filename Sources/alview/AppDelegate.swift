@@ -85,6 +85,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     /// Plain keys, which would otherwise be typed into nothing.
     private func handle(_ event: NSEvent) -> Bool {
+        // Any key closes the details, and does nothing else.
+        if model.infoPath != nil, event.window === window {
+            model.closeInfo()
+            return true
+        }
         guard event.window === window, !(window.firstResponder is NSText),
               event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
         // With Full Keyboard Access, Space and Return press the button that has the focus.
@@ -137,6 +142,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc private func showPermissions() { model.openFolderPermissions() }
     @objc private func openFile() { model.chooseFile() }
     @objc private func reveal() { if let path = model.subject { model.reveal(path) } }
+    @objc private func getInfo() { if let path = model.subject { model.showInfo(path) } }
+    @objc private func rotateRight() { if let path = model.subject { model.rotate(path, by: 1) } }
+    @objc private func rotateLeft() { if let path = model.subject { model.rotate(path, by: -1) } }
     @objc private func rename() { if let path = model.subject { model.askForName(path) } }
     @objc private func trash() { if let path = model.subject { model.trash(path) } }
     /// ⌘C, when no text field takes it.
@@ -164,7 +172,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             item.title = isStarred ? String(localized: "Remove Star") : String(localized: "Star")
             return model.subject != nil
         case #selector(openLabels): return model.current != nil && !model.isFullScreen && !model.isBrowsing
-        case #selector(copy(_:)), #selector(copyPath), #selector(rename), #selector(trash), #selector(reveal):
+        case #selector(copy(_:)), #selector(copyPath), #selector(rename), #selector(trash), #selector(reveal),
+             #selector(getInfo), #selector(rotateRight), #selector(rotateLeft):
             return model.subject != nil
         case #selector(browse):
             item.title = model.isBrowsing ? String(localized: "Back to Picture") : String(localized: "Show All Pictures")
@@ -176,6 +185,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             return !model.isFullScreen
         default: return true
         }
+    }
+
+    /// ⌘= also zooms in, as in most apps: on many keyboards + needs Shift.
+    private func zoomInWithEquals() -> NSMenuItem {
+        let item = NSMenuItem(title: String(localized: "Zoom In"), action: #selector(zoomIn), keyEquivalent: "=")
+        item.keyEquivalentModifierMask = .command
+        item.isHidden = true
+        item.allowsKeyEquivalentWhenHidden = true
+        return item
     }
 
     private func makeMenu() -> NSMenu {
@@ -205,7 +223,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         ])
         add(String(localized: "File"), [
             item(String(localized: "Open…"), #selector(openFile), "o"),
-            item(String(localized: "Show in Finder"), #selector(reveal), "r"),
+            item(String(localized: "Get Info"), #selector(getInfo), "i"),
+            item(String(localized: "Show in Finder"), #selector(reveal), "r", [.command, .option]),
             .separator(),
             item(String(localized: "Rename…"), #selector(rename)),
             item(String(localized: "Move to Trash"), #selector(trash), "\u{8}"),
@@ -228,9 +247,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             .separator(),
             item(String(localized: "Star"), #selector(star), "d"),
             item(String(localized: "Labels…"), #selector(openLabels), "l"),
+            .separator(),
+            item(String(localized: "Rotate Right"), #selector(rotateRight), "r"),
+            item(String(localized: "Rotate Left"), #selector(rotateLeft), "r", [.command, .shift]),
         ])
         add(String(localized: "View"), [
             item(String(localized: "Zoom In"), #selector(zoomIn), "+"),
+            zoomInWithEquals(),
             item(String(localized: "Zoom Out"), #selector(zoomOut), "-"),
             item(String(localized: "Fit to Window"), #selector(fit), "0"),
             item(String(localized: "Actual Size"), #selector(actualSize), "1"),

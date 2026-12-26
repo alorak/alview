@@ -55,6 +55,8 @@ final class AppModel {
     var isFullScreen = false { didSet { canvas.isBare = isFullScreen } }
     var isLabelPickerOpen = false { didSet { if !isLabelPickerOpen { isNamingLabel = false } } }
     var isAboutOpen = false
+    /// The picture whose details are shown. Any key closes them.
+    private(set) var infoPath: String?
     /// The label picker shows the form for a new label.
     var isNamingLabel = false
     var showsSidebar = UserDefaults.standard.object(forKey: "sidebar") as? Bool ?? true {
@@ -240,7 +242,7 @@ final class AppModel {
     private func load(_ path: String) {
         current = path
         isUnreadable = false
-        canvas.show(path)
+        canvas.show(path, turns: library.rotation(of: path))
         if folder != path.folderPath {
             folder = path.folderPath
             folderItems = [path]
@@ -252,7 +254,7 @@ final class AppModel {
 
     /// The user is back in alview, perhaps from Finder or System Settings.
     func refresh() {
-        if isPictureBlocked, let current { canvas.show(current) }
+        if isPictureBlocked, let current { canvas.show(current, turns: library.rotation(of: current)) }
         refreshFolder()
         refreshMarked()
         followMovedFiles()
@@ -325,7 +327,7 @@ final class AppModel {
         let items = items
         if let current, let index = items.firstIndex(of: current) { anchor = index }
         let near = [1, -1, 2].compactMap { ImageFiles.neighbor(of: current, in: items, anchor: anchor, step: $0) }
-        ImageLoader.preload(near, maxPixel: canvas.screenPixels)
+        ImageLoader.preload(near.map { ($0, library.rotation(of: $0)) }, maxPixel: canvas.screenPixels)
     }
 
     // MARK: Stars and labels
@@ -356,6 +358,22 @@ final class AppModel {
         isLabelPickerOpen = true
         isNamingLabel = true
     }
+
+    // MARK: Turning and details
+
+    /// Turns a picture clockwise (1) or anticlockwise (-1). The file stays as it is:
+    /// alview remembers the turn, like a star.
+    func rotate(_ path: String, by turns: Int) {
+        library.rotate(path, by: turns)
+        if path == current { canvas.show(path, turns: library.rotation(of: path)) }
+    }
+
+    func showInfo(_ path: String) {
+        isLabelPickerOpen = false
+        infoPath = path
+    }
+
+    func closeInfo() { infoPath = nil }
 
     // MARK: Files
 

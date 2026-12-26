@@ -132,6 +132,59 @@ final class WindowTests: XCTestCase {
         try await until { self.model.items.count == 2 && self.model.starredCount == 2 }
     }
 
+    func testTurnsAPictureAndShowsItsDetails() async throws {
+        let one = try picture("Tatil/1.jpg", 600, 400), two = try picture("Tatil/2.jpg", 300, 200)
+        model.open([URL(fileURLWithPath: one)])
+        try await until { self.model.folderItems == [one, two] && self.shownImage?.width == 600 }
+        func menu(_ path: String) -> NSMenu {
+            let menu = PictureMenu(model: model) { path }
+            menu.menuNeedsUpdate(menu)
+            return menu
+        }
+        func choose(_ title: String, in menu: NSMenu) {
+            let index = menu.indexOfItem(withTitle: title)
+            XCTAssertGreaterThanOrEqual(index, 0, title)
+            if index >= 0 { menu.performActionForItem(at: index) }
+        }
+
+        // Turned to the right, the orange sun on the left goes to the top.
+        choose("Rotate Right", in: menu(one))
+        try await until { self.shownImage?.width == 400 }
+        XCTAssertEqual(model.library.rotation(of: one), 1)
+        let image = try XCTUnwrap(shownImage)
+        XCTAssertGreaterThan(red(image, 233, 100), 0.8, "the sun is at the top")
+        XCTAssertLessThan(red(image, 167, 500), 0.5)
+        XCTAssertTrue(command("r", code: 15, shift: true), "⇧⌘R turns it back")
+        try await until { self.shownImage?.width == 600 }
+        XCTAssertTrue(model.library.entries.isEmpty, "nothing is kept for a picture that is not turned")
+        XCTAssertTrue(command("r", code: 15))
+        XCTAssertTrue(command("r", code: 15))
+        try await until { self.shownImage?.width == 600 && self.model.library.rotation(of: one) == 2 }
+        // Coming back to a turned picture shows it turned.
+        model.step(1)
+        try await until { self.shownImage?.width == 300 }
+        model.step(-1)
+        try await until { self.shownImage?.width == 600 && self.red(self.shownImage!, 500, 160) > 0.8 }
+
+        // The details, closed by any key, which does nothing else.
+        choose("Get Info", in: menu(one))
+        XCTAssertEqual(model.infoPath, one)
+        let info = PictureInfo.read(one, turns: 2)
+        XCTAssertTrue(info.rows.contains { $0.value == "600 × 400 px" }, "\(info.rows)")
+        XCTAssertTrue(info.rows.contains { $0.title == "Rotation" })
+        try await snapshot("20-info")
+        type("s")
+        XCTAssertNil(model.infoPath)
+        XCTAssertEqual(model.library.starred, [], "the key only closed the details")
+        type("s")
+        XCTAssertEqual(model.library.starred, [one])
+        XCTAssertTrue(command("i", code: 34))
+        XCTAssertEqual(model.infoPath, one)
+        key(.rightArrow)
+        XCTAssertNil(model.infoPath)
+        XCTAssertEqual(model.current, one)
+    }
+
     func testTheSheetFollowsThePicture() async throws {
         let big = try picture("Tatil/big.png", 3000, 2000)
         model.open([URL(fileURLWithPath: big)])
@@ -569,6 +622,17 @@ final class WindowTests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    private var shownImage: CGImage? { pageLayer?.contents as! CGImage? }
+
+    /// The red of a pixel, counted from the top left corner.
+    private func red(_ image: CGImage, _ x: Int, _ y: Int) -> CGFloat {
+        let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let pixels = context.data!.assumingMemoryBound(to: UInt8.self)
+        return CGFloat(pixels[y * image.width * 4 + x * 4]) / 255
+    }
 
     private var pageLayer: CALayer? {
         model.canvas.subviews.compactMap { $0 as? NSScrollView }.first?.documentView?.layer

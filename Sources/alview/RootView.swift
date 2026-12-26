@@ -14,6 +14,11 @@ struct RootView: View {
             }
         }
         .ignoresSafeArea()
+        .overlay {
+            if let path = model.infoPath {
+                InfoPanel(path: path, turns: model.library.rotation(of: path)) { model.closeInfo() }
+            }
+        }
         .onChange(of: model.library.entries.count, initial: true) { model.refreshMarked() }
         .sheet(isPresented: $model.isAboutOpen) { AboutView { model.isAboutOpen = false } }
         .dropDestination(for: URL.self) { urls, _ in

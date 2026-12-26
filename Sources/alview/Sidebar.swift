@@ -247,6 +247,7 @@ struct Thumbnail: View {
 
     var body: some View {
         let labels = model.library.labels(of: path)
+        let turns = model.library.rotation(of: path)
         Button { model.select(path) } label: {
             VStack(spacing: 6) {
                 picture
@@ -272,8 +273,8 @@ struct Thumbnail: View {
         .accessibilityLabel(Self.description(of: path, isStarred: model.library.isStarred(path), labels: labels))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .overlay { RightClickArea(model: model, path: path) }
-        .task(id: path) {
-            guard let loaded = await ImageLoader.thumbnail(path, maxPixel: Int(cell.width - 20) * 2) else {
+        .task(id: "\(turns)|\(path)") {
+            guard let loaded = await ImageLoader.thumbnail(path, maxPixel: Int(cell.width - 20) * 2, turns: turns) else {
                 if !Task.isCancelled { isMissing = true }
                 return
             }

@@ -51,7 +51,11 @@ final class PictureMenu: NSMenu, NSMenuDelegate {
             star,
             labels,
             .separator(),
-            Item(String(localized: "Show in Finder")) { model.reveal(path) },
+            Item(String(localized: "Rotate Right"), key: "r", .command) { model.rotate(path, by: 1) },
+            Item(String(localized: "Rotate Left"), key: "r", [.command, .shift]) { model.rotate(path, by: -1) },
+            .separator(),
+            Item(String(localized: "Get Info"), key: "i", .command) { model.showInfo(path) },
+            Item(String(localized: "Show in Finder"), key: "r", [.command, .option]) { model.reveal(path) },
         ]
     }
 
