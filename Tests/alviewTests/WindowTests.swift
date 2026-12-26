@@ -123,13 +123,34 @@ final class WindowTests: XCTestCase {
         try await until { self.model.items.count == 2 }
         let data = try Data(contentsOf: URL(fileURLWithPath: two))
         try FileManager.default.removeItem(atPath: two)
-        model.refresh()
-        try await until { self.model.items == [one] }
+        await model.refreshMarked().value
+        XCTAssertEqual(model.items, [one])
         XCTAssertEqual(model.starredCount, 1)
         XCTAssertEqual(model.library.starred.count, 2, "the star is kept")
         try data.write(to: URL(fileURLWithPath: two))
-        model.refresh()
-        try await until { self.model.items.count == 2 && self.model.starredCount == 2 }
+        await model.refreshMarked().value
+        XCTAssertEqual(model.items.count, 2)
+        XCTAssertEqual(model.starredCount, 2)
+    }
+
+    func testAsksBeforeDeletingALabelAndForANewName() async throws {
+        let one = try picture("Tatil/1.jpg", 60, 40)
+        model.open([URL(fileURLWithPath: one)])
+        try await until { self.model.current == one }
+        let red = model.library.addLabel(name: "R", color: .red)
+        model.library.toggle(red.id, one)
+        var asked: [Int] = []
+        var answer = false
+        model.dialogs.confirmDeletingLabel = { _, count in asked.append(count); return answer }
+        model.deleteLabel(red)
+        XCTAssertEqual(asked, [1])
+        XCTAssertEqual(model.library.labels, [red], "cancelled")
+        answer = true
+        model.deleteLabel(red)
+        XCTAssertEqual(model.library.labels, [])
+        model.dialogs.askForName = { name, ext in name == "1" && ext == "jpg" ? "deniz" : nil }
+        model.askForName(one)
+        XCTAssertEqual(model.current?.fileName, "deniz.jpg")
     }
 
     func testTurnsAPictureAndShowsItsDetails() async throws {
@@ -400,8 +421,7 @@ final class WindowTests: XCTestCase {
         model.select(b)
         key(.rightArrow)
         XCTAssertEqual(model.current, c)
-        model.refreshFolder()
-        try await Task.sleep(for: .milliseconds(200))
+        await model.refreshFolder()?.value
         XCTAssertEqual(model.items, [b, c, a], "kept when the folder is read again")
 
         // Labels keep an order of their own.
@@ -460,7 +480,7 @@ final class WindowTests: XCTestCase {
         let note = try picture("Notlar/a.png", 640, 480), other = try picture("Notlar/b.png", 640, 480)
         var asked: [String?] = []
         var answer: URL?
-        model.askForFolder = { asked.append($0); return answer }
+        model.dialogs.chooseFolder = { asked.append($0); return answer }
         // The row under the tabs: the name, and the button at its right end.
         let y = window.frame.height - 52 - 58 - 15
         func clickChoose() { click(208 - 12 - 15, y) }

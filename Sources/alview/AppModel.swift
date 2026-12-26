@@ -21,15 +21,8 @@ final class AppModel {
     private(set) var isPictureBlocked = false
     /// Replaced in tests, which cannot take a permission away.
     @ObservationIgnored var lister: @Sendable (String) throws -> [String] = { try ImageFiles.list(folder: $0) }
-    /// Replaced in tests. Starts next to the open folder, so that its neighbours are in view.
-    @ObservationIgnored var askForFolder: (String?) -> URL? = { current in
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.message = String(localized: "Choose the folder whose pictures you want to see")
-        if let current { panel.directoryURL = URL(fileURLWithPath: current.folderPath) }
-        return panel.runModal() == .OK ? panel.url : nil
-    }
+    /// The windows that ask the user something. Replaced in tests.
+    @ObservationIgnored var dialogs = Dialogs.system
     private(set) var zoomPercent = 100
     private(set) var fits = true
     private(set) var notice: String?
@@ -134,9 +127,11 @@ final class AppModel {
     var sortKeys: [ListSort.Key] { ListSort.Key.allCases.filter { $0 != .added || tab != .folder } }
 
     /// Reads the dates and sizes of the pictures with a star or a label, and which are gone.
-    func refreshMarked() {
+    /// The task lets tests wait for it.
+    @discardableResult
+    func refreshMarked() -> Task<Void, Never> {
         let paths = Array(library.entries.keys)
-        Task {
+        return Task {
             let (found, gone) = await Task.detached(priority: .userInitiated) {
                 (ListSort.info(of: paths), ImageFiles.missing(paths))
             }.value
@@ -220,16 +215,13 @@ final class AppModel {
     }
 
     func chooseFile() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.allowedContentTypes = [.image]
-        panel.message = String(localized: "Choose a picture or a folder")
-        if panel.runModal() == .OK { open(panel.urls) }
+        let urls = dialogs.chooseFile()
+        if !urls.isEmpty { open(urls) }
     }
 
     /// Opens another folder the way this one is shown: as a grid, or at its first picture.
     func chooseFolder() {
-        guard let url = askForFolder(folder) else { return }
+        guard let url = dialogs.chooseFolder(folder) else { return }
         open([url], asGrid: isBrowsing)
     }
 
@@ -261,9 +253,10 @@ final class AppModel {
     }
 
     /// Reads the folder again, for files that were added or removed meanwhile.
-    func refreshFolder() {
-        guard let folder else { return }
-        Task {
+    @discardableResult
+    func refreshFolder() -> Task<Void, Never>? {
+        guard let folder else { return nil }
+        return Task {
             var found: Listing?, isBlocked = false
             do { found = try await list(folder) } catch { isBlocked = Permission.isMissing(error) }
             guard folder == self.folder else { return }
@@ -341,14 +334,7 @@ final class AppModel {
 
     func deleteLabel(_ label: ImageLabel) {
         let count = library.count(label.id)
-        if count > 0 {
-            let alert = NSAlert()
-            alert.messageText = String(localized: "Delete the label “\(label.name)”?")
-            alert.informativeText = String(localized: "It is removed from \(count) picture(s). The pictures are not deleted.")
-            alert.addButton(withTitle: String(localized: "Delete Label")).hasDestructiveAction = true
-            alert.addButton(withTitle: String(localized: "Cancel"))
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
-        }
+        guard count == 0 || dialogs.confirmDeletingLabel(label.name, count) else { return }
         if labelFilter == label.id { labelFilter = nil }
         library.deleteLabel(label.id)
     }
@@ -390,17 +376,8 @@ final class AppModel {
     }
 
     func askForName(_ path: String) {
-        let ext = (path.fileName as NSString).pathExtension
-        let field = NSTextField(string: (path.fileName as NSString).deletingPathExtension)
-        field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
-        let alert = NSAlert()
-        alert.messageText = String(localized: "Rename the picture")
-        alert.informativeText = String(localized: "The extension stays the same: .\(ext)")
-        alert.accessoryView = field
-        alert.addButton(withTitle: String(localized: "Rename"))
-        alert.addButton(withTitle: String(localized: "Cancel"))
-        alert.window.initialFirstResponder = field
-        if alert.runModal() == .alertFirstButtonReturn { rename(path, to: field.stringValue) }
+        let name = path.fileName as NSString
+        if let new = dialogs.askForName(name.deletingPathExtension, name.pathExtension) { rename(path, to: new) }
     }
 
     func rename(_ path: String, to name: String) {
