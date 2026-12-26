@@ -9,10 +9,11 @@ struct Sidebar: View {
         let items = model.items
         VStack(spacing: 0) {
             tabs
+            if model.tab == .folder { folder }
             if model.tab == .label { labels }
             // An open label shows its pictures on the right; here they would only repeat.
             if !(model.tab == .label && model.isBrowsing) {
-                if items.isEmpty { empty } else { thumbnails(items) }
+                if items.isEmpty { if !model.isListBlocked { empty } } else { thumbnails(items) }
             }
             Spacer(minLength: 0)
         }
@@ -59,6 +60,39 @@ struct Sidebar: View {
         .help(title)
         .accessibilityLabel("\(title), \(count)")
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    // MARK: Folder
+
+    /// The open folder, which leads to all its pictures, and a button for another one.
+    private var folder: some View {
+        HStack(spacing: 6) {
+            if let folder = model.folder {
+                Button { model.browse() } label: {
+                    HStack(spacing: 6) {
+                        Text(folder.fileName).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 0)
+                        if !model.isBrowsing { Image(systemName: "square.grid.2x2").font(.system(size: 10, weight: .semibold)).opacity(0.7) }
+                    }
+                }
+                .buttonStyle(FolderButtonStyle(isOn: true))
+                .allowsHitTesting(!model.isBrowsing)
+                .help(folder)
+                Button { model.chooseFolder() } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: 12)
+                }
+                .buttonStyle(FolderButtonStyle(isOn: false))
+                .help(L("Başka bir klasör seç…", "Choose another folder…"))
+                .accessibilityLabel(L("Başka bir klasör seç", "Choose another folder"))
+            } else {
+                Button { model.chooseFolder() } label: {
+                    Label(L("Klasör seç…", "Choose a folder…"), systemImage: "folder").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(FolderButtonStyle(isOn: false))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
     }
 
     // MARK: Labels
@@ -129,10 +163,14 @@ struct Sidebar: View {
 
     private func thumbnails(_ items: [String]) -> some View {
         ScrollViewReader { reader in
-            ScrollView {
+            PictureScroll {
                 if model.tab == .folder && model.isFolderBlocked {
-                    hint(L("Klasörün geri kalanı için izin gerekiyor: Sistem Ayarları → Gizlilik ve Güvenlik → Dosyalar ve Klasörler → alview",
-                           "The rest of the folder needs permission: System Settings → Privacy & Security → Files & Folders → alview"))
+                    PermissionNotice(isCompact: true)
+                        .frame(maxWidth: .infinity)
+                        .background(Theme.surface2, in: .rect(cornerRadius: 9))
+                        .overlay { RoundedRectangle(cornerRadius: 9).stroke(Theme.border) }
+                        .padding(.horizontal, 12)
+                        .padding(.top, 8)
                 }
                 LazyVStack(spacing: 8) {
                     ForEach(items, id: \.self) { path in
@@ -140,7 +178,6 @@ struct Sidebar: View {
                     }
                 }
                 .padding(.vertical, 8)
-                .background { ThinScroller() }
             }
             .onChange(of: model.current, initial: true) { _, current in
                 if let current { reader.scrollTo(current) }
@@ -177,28 +214,27 @@ struct Sidebar: View {
     }
 }
 
-/// With a mouse connected macOS shows a wide scroll bar that pushes the
-/// thumbnails aside. This keeps the thin one that lies over them.
-struct ThinScroller: NSViewRepresentable {
-    func makeNSView(context: Context) -> Finder { Finder() }
-    func updateNSView(_ view: Finder, context: Context) { view.apply() }
+private struct FolderButtonStyle: ButtonStyle {
+    var isOn: Bool
 
-    final class Finder: NSView {
-        private var observation: NSKeyValueObservation?
+    func makeBody(configuration: Configuration) -> some View { Surface(isOn: isOn, configuration: configuration) }
 
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            apply()
-        }
+    private struct Surface: View {
+        let isOn: Bool
+        let configuration: Configuration
+        @State private var isHovered = false
 
-        func apply() {
-            guard let scroll = enclosingScrollView else { return }
-            if scroll.scrollerStyle != .overlay { scroll.scrollerStyle = .overlay }
-            guard observation == nil else { return }
-            // macOS sets the wide one again when a mouse is connected.
-            observation = scroll.observe(\.scrollerStyle) { scroll, _ in
-                DispatchQueue.main.async { if scroll.scrollerStyle != .overlay { scroll.scrollerStyle = .overlay } }
-            }
+        var body: some View {
+            configuration.label
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(isOn || isHovered ? Theme.accentText : Theme.text2)
+                .padding(.horizontal, 9)
+                .frame(height: 30)
+                .background(isOn || isHovered ? Theme.accentSoft : Theme.surface2, in: .rect(cornerRadius: 7))
+                .overlay { RoundedRectangle(cornerRadius: 7).stroke(Theme.border) }
+                .contentShape(.rect)
+                .opacity(configuration.isPressed ? 0.7 : 1)
+                .onHover { isHovered = $0 }
         }
     }
 }

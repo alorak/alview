@@ -11,7 +11,9 @@ struct BrowseView: View {
         GeometryReader { space in
             let columns = max(1, Int((space.size.width - 2 * Self.margin + Self.gap) / (Self.cell.width + Self.gap)))
             Group {
-                if items.isEmpty { empty } else { grid(items, columns) }
+                if items.isEmpty {
+                    if model.isListBlocked { PermissionNotice() } else { empty }
+                } else { grid(items, columns) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onChange(of: columns, initial: true) { model.browseColumns = columns }
@@ -23,14 +25,13 @@ struct BrowseView: View {
 
     private func grid(_ items: [String], _ columns: Int) -> some View {
         ScrollViewReader { reader in
-            ScrollView {
+            PictureScroll {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: columns), spacing: Self.gap) {
                     ForEach(items, id: \.self) { path in
                         Thumbnail(model: model, path: path, isCurrent: path == model.browsed, cell: Self.cell).id(path)
                     }
                 }
                 .padding(Self.margin)
-                .background { ThinScroller() }
             }
             .onChange(of: model.browsed, initial: true) { _, browsed in
                 if let browsed { reader.scrollTo(browsed) }

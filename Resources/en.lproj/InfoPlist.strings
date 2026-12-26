@@ -1,0 +1,6 @@
+NSDesktopFolderUsageDescription = "To show the other pictures on your Desktop.";
+NSDocumentsFolderUsageDescription = "To show the other pictures in your Documents folder.";
+NSDownloadsFolderUsageDescription = "To show the other pictures in your Downloads folder.";
+NSRemovableVolumesUsageDescription = "To show the pictures on this disk.";
+NSNetworkVolumesUsageDescription = "To show the pictures on this network disk.";
+NSFileProviderDomainUsageDescription = "To show the pictures in this cloud folder.";

@@ -18,7 +18,7 @@
 ## Features
 
 - Opens JPEG, PNG, GIF (animated), WebP, HEIC, AVIF, TIFF, BMP, ICO, SVG and the other picture types macOS knows; no videos
-- Previews of all pictures in the same folder in the sidebar
+- Previews of all pictures in the same folder in the sidebar, with a button to switch to another folder
 - **Stars** and **coloured labels** that collect pictures from different folders
 - A label opens like a folder: all its pictures side by side, and inside one the arrow keys stay in that label
 - Sort the grid by name, date or file size; the arrow keys follow the same order
@@ -49,6 +49,10 @@
 ## Where stars and labels are kept
 
 In `~/Library/Application Support/alview/library.json`. The pictures themselves are not changed. A picture that you move or rename in Finder keeps its star and labels.
+
+## Folder permissions
+
+macOS asks once before alview may read folders such as Desktop, Documents and Downloads. Without permission alview shows only the picture you opened. You can change your answer in **Help → Folder Permissions…**. As the app has no Developer ID signature yet, macOS asks again after an update.
 
 ## Building
 

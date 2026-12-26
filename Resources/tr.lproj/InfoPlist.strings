@@ -1,0 +1,6 @@
+NSDesktopFolderUsageDescription = "Masaüstündeki diğer görselleri gösterebilmek için.";
+NSDocumentsFolderUsageDescription = "Belgeler klasöründeki diğer görselleri gösterebilmek için.";
+NSDownloadsFolderUsageDescription = "İndirilenler klasöründeki diğer görselleri gösterebilmek için.";
+NSRemovableVolumesUsageDescription = "Bu diskteki görselleri gösterebilmek için.";
+NSNetworkVolumesUsageDescription = "Bu ağ diskindeki görselleri gösterebilmek için.";
+NSFileProviderDomainUsageDescription = "Bu bulut klasöründeki görselleri gösterebilmek için.";

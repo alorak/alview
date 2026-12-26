@@ -26,7 +26,9 @@ struct RootView: View {
         ZStack {
             Canvas(view: model.canvas)
             if model.current == nil { welcome }
-            if model.isUnreadable, let current = model.current { unreadable(current) }
+            if model.isUnreadable, let current = model.current {
+                if model.isPictureBlocked { PermissionNotice() } else { unreadable(current) }
+            }
             if model.current != nil && !model.isFullScreen {
                 HStack {
                     side("chevron.left", -1)
