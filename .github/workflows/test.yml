@@ -17,6 +17,4 @@ jobs:
       - name: Build
         run: swift build
       - name: Test
-        # These three click at places in the window, and the clicks do not arrive
-        # on GitHub's machines; they failed there before any change too.
-        run: swift test --skip 'testTopBarButtonsTakeClicks|testSortMenuOpensWithAClick|testRightClickReachesTheMenu'
+        run: swift test
