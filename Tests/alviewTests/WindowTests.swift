@@ -25,8 +25,9 @@ final class WindowTests: XCTestCase {
         delegate.applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
         model.showsSidebar = true
         window.setFrameAutosaveName("")
-        window.setContentSize(NSSize(width: 1180, height: 780))
         window.orderFront(nil)
+        // After showing it, so that a small screen does not shrink it.
+        window.setContentSize(NSSize(width: 1180, height: 780))
     }
 
     override func tearDown() async throws {
@@ -175,7 +176,7 @@ final class WindowTests: XCTestCase {
         let image = try XCTUnwrap(shownImage)
         XCTAssertGreaterThan(red(image, 233, 100), 0.8, "the sun is at the top")
         XCTAssertLessThan(red(image, 167, 500), 0.5)
-        XCTAssertTrue(command("r", code: 15, shift: true), "⇧⌘R turns it back")
+        XCTAssertTrue(command("R", code: 15, shift: true), "⇧⌘R turns it back")
         try await until { self.shownImage?.width == 600 }
         XCTAssertTrue(model.library.entries.isEmpty, "nothing is kept for a picture that is not turned")
         XCTAssertTrue(command("r", code: 15))

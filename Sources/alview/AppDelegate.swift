@@ -227,7 +227,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             item(String(localized: "Show in Finder"), #selector(reveal), "r", [.command, .option]),
             .separator(),
             item(String(localized: "Rename…"), #selector(rename)),
-            item(String(localized: "Move to Trash"), #selector(trash), "\u{8}"),
+            // The delete key types U+007F; it is shown as ⌫.
+            item(String(localized: "Move to Trash"), #selector(trash), "\u{7f}"),
             .separator(),
             item(String(localized: "Close"), #selector(NSWindow.performClose(_:)), "w"),
         ])
@@ -249,7 +250,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             item(String(localized: "Labels…"), #selector(openLabels), "l"),
             .separator(),
             item(String(localized: "Rotate Right"), #selector(rotateRight), "r"),
-            item(String(localized: "Rotate Left"), #selector(rotateLeft), "r", [.command, .shift]),
+            item(String(localized: "Rotate Left"), #selector(rotateLeft), "R"),
         ])
         add(String(localized: "View"), [
             item(String(localized: "Zoom In"), #selector(zoomIn), "+"),
