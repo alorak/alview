@@ -320,7 +320,7 @@ final class AppModel {
         let items = items
         if let current, let index = items.firstIndex(of: current) { anchor = index }
         let near = [1, -1, 2].compactMap { ImageFiles.neighbor(of: current, in: items, anchor: anchor, step: $0) }
-        ImageLoader.preload(near.map { ($0, library.rotation(of: $0)) }, maxPixel: canvas.screenPixels)
+        ImageLoader.preload(near.map { (path: $0, turns: library.rotation(of: $0)) }, maxPixel: canvas.screenPixels)
     }
 
     // MARK: Stars and labels

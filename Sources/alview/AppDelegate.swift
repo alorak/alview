@@ -95,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // With Full Keyboard Access, Space and Return press the button that has the focus.
         let isControlFocused = NSApp.isFullKeyboardAccessEnabled
             && !(window.firstResponder is CanvasView) && window.firstResponder !== window
-        if isControlFocused, [" ", "\r", "\u{3}"].contains(event.charactersIgnoringModifiers) { return false }
+        if isControlFocused, let key = event.charactersIgnoringModifiers, [" ", "\r", "\u{3}"].contains(key) { return false }
         switch event.specialKey {
         case .leftArrow where model.isBrowsing: model.moveInList(columns: -1); return true
         case .rightArrow where model.isBrowsing: model.moveInList(columns: 1); return true
