@@ -7,12 +7,14 @@ struct TopBar: View {
         HStack(spacing: 10) {
             brand
             if model.isBrowsing {
-                chip
-                Text(L("\(model.items.count) görsel", "\(model.items.count) \(model.items.count == 1 ? "picture" : "pictures")"))
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.text2)
+                if !isFolderInSidebar { chip }
+                if !model.isListBlocked {
+                    Text(L("\(model.items.count) görsel", "\(model.items.count) \(model.items.count == 1 ? "picture" : "pictures")"))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.text2)
+                }
             } else if let current = model.current {
-                chip
+                if !isFolderInSidebar { chip }
                 Text(current.fileName)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.text2)
@@ -26,7 +28,7 @@ struct TopBar: View {
                 }
             }
             Spacer(minLength: 5)
-            if model.isBrowsing { sortMenu } else if let current = model.current { tools(current) }
+            if model.isBrowsing { if !model.isListBlocked { sortMenu } } else if let current = model.current { tools(current) }
             IconButton(symbol: "sidebar.left", isOn: model.showsSidebar, isBoxed: true,
                        help: L("Kenar çubuğu (B)", "Sidebar (B)")) { model.showsSidebar.toggle() }
         }
@@ -36,6 +38,9 @@ struct TopBar: View {
         .background(Theme.surface, ignoresSafeAreaEdges: [])
         .overlay(alignment: .bottom) { Theme.border.frame(height: 1) }
     }
+
+    /// The sidebar names the open folder itself.
+    private var isFolderInSidebar: Bool { model.tab == .folder && model.showsSidebar }
 
     private var brand: some View {
         (Text("al").foregroundStyle(Theme.text)

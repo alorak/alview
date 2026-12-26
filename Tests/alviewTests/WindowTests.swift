@@ -197,13 +197,11 @@ final class WindowTests: XCTestCase {
         try await until { self.model.folderItems.count == 30 }
         try await Task.sleep(for: .milliseconds(400))
         XCTAssertTrue(window.firstResponder === model.canvas, "\(String(describing: window.firstResponder))")
-        func scrollers(_ view: NSView) -> [NSScrollView] {
-            (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(scrollers)
-        }
-        let sidebar = scrollers(window.contentView!).filter { !$0.isDescendant(of: model.canvas) }
-        XCTAssertFalse(sidebar.isEmpty)
-        for scroll in sidebar {
-            XCTAssertEqual(scroll.scrollerStyle, .overlay)
+        let handles = handles(window.contentView!)
+        XCTAssertFalse(handles.isEmpty)
+        for handle in handles {
+            let scroll = try XCTUnwrap(handle.scroll)
+            XCTAssertFalse(scroll.hasVerticalScroller)
             XCTAssertEqual(scroll.contentView.frame.width, scroll.frame.width)
         }
         try await snapshot("6-many")
@@ -326,6 +324,120 @@ final class WindowTests: XCTestCase {
         XCTAssertEqual(model.sort, ListSort(.date))
     }
 
+    func testAsksForPermissionWhereItIsMissing() async throws {
+        let one = try picture("Tatil/1.jpg", 1200, 800), two = try picture("Tatil/2.jpg", 60, 40)
+        let refuse: @Sendable (String) throws -> [String] = { _ in
+            throw CocoaError(.fileReadNoPermission, userInfo: [NSUnderlyingErrorKey: POSIXError(.EPERM)])
+        }
+        model.lister = refuse
+        model.open([URL(fileURLWithPath: one)])
+        try await until { self.model.isFolderBlocked }
+        XCTAssertEqual(model.items, [one], "the opened picture is still shown")
+        XCTAssertFalse(model.isBrowsing)
+        try await snapshot("13-blocked-picture")
+
+        // Permission was given meanwhile: coming back to alview is enough.
+        model.lister = { try ImageFiles.list(folder: $0) }
+        delegate.applicationDidBecomeActive(Notification(name: NSApplication.didBecomeActiveNotification))
+        try await until { self.model.items == [one, two] }
+        XCTAssertFalse(model.isFolderBlocked)
+
+        model.lister = refuse
+        model.open([folder.appending(path: "Notlar")])
+        try await until { self.model.isFolderBlocked && self.model.isBrowsing }
+        XCTAssertEqual(model.items, [])
+        XCTAssertNil(model.current)
+        try await snapshot("14-blocked-folder")
+        model.lister = { _ in [one, two] }
+        model.refreshFolder()
+        try await until { self.model.items == [one, two] && !self.model.isFolderBlocked }
+        XCTAssertTrue(model.isBrowsing)
+    }
+
+    func testOnlyPrivacyProtectionLeadsToSettings() throws {
+        let closed = folder.appending(path: "Tatil").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: closed)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: closed) }
+        XCTAssertThrowsError(try ImageFiles.list(folder: closed)) { XCTAssertFalse(Permission.isMissing($0)) }
+        XCTAssertFalse(Permission.isMissing(for: closed))
+        XCTAssertThrowsError(try ImageFiles.list(folder: closed + "-yok")) { XCTAssertFalse(Permission.isMissing($0)) }
+        XCTAssertTrue(Permission.isMissing(CocoaError(.fileReadNoPermission, userInfo: [NSUnderlyingErrorKey: POSIXError(.EPERM)])))
+    }
+
+    func testAnotherFolderIsChosenInTheSidebar() async throws {
+        let one = try picture("Tatil/1.jpg", 1200, 800), two = try picture("Tatil/2.jpg", 60, 40)
+        let note = try picture("Notlar/a.png", 640, 480), other = try picture("Notlar/b.png", 640, 480)
+        var asked: [String?] = []
+        var answer: URL?
+        model.askForFolder = { asked.append($0); return answer }
+        // The row under the tabs: the name, and the button at its right end.
+        let y = window.frame.height - 52 - 58 - 15
+        func clickChoose() { click(208 - 12 - 15, y) }
+        try await snapshot("15-no-folder")
+        click(104, y)
+        XCTAssertEqual(asked, [nil], "without a folder the whole row asks for one")
+
+        model.open([URL(fileURLWithPath: one)])
+        try await until { self.model.items == [one, two] }
+        try await snapshot("16-folder-row")
+        clickChoose()
+        XCTAssertEqual(asked.last, one.folderPath)
+        XCTAssertEqual(model.current, one, "cancelling changes nothing")
+
+        answer = folder.appending(path: "Notlar")
+        clickChoose()
+        try await until { self.model.items == [note, other] }
+        XCTAssertEqual(model.current, note)
+        XCTAssertFalse(model.isBrowsing)
+
+        // The name leads to the grid, and from there another folder opens as a grid too.
+        click(60, y)
+        XCTAssertTrue(model.isBrowsing)
+        try await snapshot("17-folder-row-grid")
+        answer = folder.appending(path: "Tatil")
+        clickChoose()
+        try await until { self.model.items == [one, two] && self.model.isBrowsing }
+        model.showsSidebar = false
+        try await snapshot("18-folder-no-sidebar")
+    }
+
+    func testScrollBarsCanBeDragged() async throws {
+        let first = try picture("Tatil/100.png", 60, 40)
+        let paths = [first] + (101..<400).map { folder.appending(path: "Tatil/\($0).png").path }
+        for path in paths.dropFirst() { try FileManager.default.copyItem(atPath: first, toPath: path) }
+        model.open([URL(fileURLWithPath: first)])
+        try await until { self.model.items.count == paths.count }
+        model.browse()
+        try await Task.sleep(for: .milliseconds(300))
+        let handles = handles(window.contentView!)
+        XCTAssertEqual(handles.count, 2, "sidebar and grid")
+        for handle in handles {
+            let scroll = try XCTUnwrap(handle.scroll)
+            let range = scroll.documentView!.frame.height - scroll.contentView.bounds.height
+            func top() -> CGFloat { scroll.contentView.bounds.minY }
+            // Long after scrolling, and anywhere across the strip, up to the right end
+            // of the knob. The last points belong to the edge that resizes the window.
+            for x in [1, handle.bounds.width / 2, handle.bounds.width - 4] {
+                scroll.contentView.scroll(to: .zero)
+                let knob = try XCTUnwrap(handle.knob), space = handle.bounds.height - 8 - knob.height
+                func send(_ kind: NSEvent.EventType, _ y: CGFloat) { mouse(kind, handle.convert(NSPoint(x: x, y: y), to: nil)) }
+                send(.leftMouseDown, knob.midY)
+                XCTAssertEqual(top(), 0, accuracy: 1, "holding it does not scroll")
+                send(.leftMouseDragged, knob.midY + space / 2)
+                XCTAssertEqual(top(), range / 2, accuracy: 2, "x \(x)")
+                send(.leftMouseDragged, knob.midY + space + 500)
+                XCTAssertEqual(top(), range, accuracy: 1, "stops at the end")
+                send(.leftMouseUp, knob.midY + space + 500)
+                // A click beside the knob goes there.
+                send(.leftMouseDown, 4 + knob.height / 2 + space / 4)
+                send(.leftMouseUp, 4 + knob.height / 2 + space / 4)
+                XCTAssertEqual(top(), range / 4, accuracy: 2)
+            }
+        }
+        XCTAssertTrue(model.isBrowsing, "no picture was clicked")
+        try await snapshot("19-dragged")
+    }
+
     func testSortMenuOpensWithAClick() async throws {
         let one = try picture("Tatil/1.jpg", 60, 40)
         model.open([URL(fileURLWithPath: one)])
@@ -436,6 +548,15 @@ final class WindowTests: XCTestCase {
         NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
                                          windowNumber: window.windowNumber, context: nil, characters: text,
                                          charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!)
+    }
+
+    private func handles(_ view: NSView) -> [ScrollHandle] {
+        (view as? ScrollHandle).map { [$0] } ?? view.subviews.flatMap(handles)
+    }
+
+    private func mouse(_ kind: NSEvent.EventType, _ point: NSPoint) {
+        window.sendEvent(NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
     }
 
     private func click(_ x: CGFloat, _ y: CGFloat) {

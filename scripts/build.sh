@@ -11,8 +11,7 @@ cp "$(swift build -c release --arch arm64 --show-bin-path)/alview" "$app/Content
 cp Resources/Info.plist "$app/Contents/Info.plist"
 [[ out/icon.icns -nt Resources/icon.svg ]] || swift scripts/icon.swift out/icon.icns
 cp out/icon.icns "$app/Contents/Resources/icon.icns"
-# The names of the languages are enough for macOS to show its own panels in them.
-mkdir -p "$app/Contents/Resources/en.lproj" "$app/Contents/Resources/tr.lproj"
+cp -R Resources/en.lproj Resources/tr.lproj "$app/Contents/Resources/"
 codesign --force --options runtime --sign - "$app"
 echo "$app"
 

@@ -18,7 +18,7 @@
 ## Özellikler
 
 - JPEG, PNG, GIF (hareketli), WebP, HEIC, AVIF, TIFF, BMP, ICO, SVG ve macOS'in tanıdığı diğer görselleri açar; video açmaz
-- Kenar çubuğunda aynı klasördeki bütün görsellerin önizlemesi
+- Kenar çubuğunda aynı klasördeki bütün görsellerin önizlemesi, başka klasöre geçmek için bir düğme
 - Farklı klasörlerdeki görselleri bir araya getiren **yıldız** ve **renkli etiketler**
 - Etiket klasör gibi açılır: bütün görselleri yan yana görünür, birine girince ok tuşları o etiketin içinde kalır
 - Izgarayı ada, tarihe ya da dosya boyutuna göre sırala; ok tuşları da aynı sırayı izler
@@ -49,6 +49,10 @@
 ## Yıldız ve etiketler nerede durur?
 
 `~/Library/Application Support/alview/library.json` dosyasında. Görsellerin kendisi değişmez. Finder'da taşıdığın ya da adını değiştirdiğin görsel yıldızını ve etiketlerini korur.
+
+## Klasör izinleri
+
+alview Masaüstü, Belgeler ve İndirilenler gibi klasörleri okumadan önce macOS bir kez sorar. İzin vermezsen yalnızca açtığın görsel görünür. Kararını **Yardım → Klasör İzinleri…** bölümünden değiştirebilirsin. Uygulamanın henüz Developer ID imzası olmadığı için macOS güncellemeden sonra yeniden sorar.
 
 ## Derleme
 

@@ -17,6 +17,13 @@
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSPrincipalClass</key><string>NSApplication</string>
 	<key>NSHumanReadableCopyright</key><string>© 2026 Ali Orhun Akkirman</string>
+	<!-- Shown when macOS asks for a folder; translated in InfoPlist.strings. -->
+	<key>NSDesktopFolderUsageDescription</key><string>To show the other pictures on your Desktop.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>To show the other pictures in your Documents folder.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>To show the other pictures in your Downloads folder.</string>
+	<key>NSRemovableVolumesUsageDescription</key><string>To show the pictures on this disk.</string>
+	<key>NSNetworkVolumesUsageDescription</key><string>To show the pictures on this network disk.</string>
+	<key>NSFileProviderDomainUsageDescription</key><string>To show the pictures in this cloud folder.</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

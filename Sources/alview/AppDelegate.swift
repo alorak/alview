@@ -51,9 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
-        model.refreshFolder()
-        model.refreshMarked()
-        model.followMovedFiles()
+        model.refresh()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -125,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         model.isLabelPickerOpen = false
         model.isAboutOpen = true
     }
+    @objc private func showPermissions() { model.openFolderPermissions() }
     @objc private func openFile() { model.chooseFile() }
     @objc private func reveal() { if let path = model.subject { model.reveal(path) } }
     @objc private func rename() { if let path = model.subject { model.askForName(path) } }
@@ -233,7 +232,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             item(L("Küçült", "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"),
             item(L("Büyüt", "Zoom"), #selector(NSWindow.performZoom(_:))),
         ])
-        NSApp.helpMenu = add(L("Yardım", "Help"), [item(L("Hakkında", "About"), #selector(showAbout))])
+        NSApp.helpMenu = add(L("Yardım", "Help"), [
+            item(L("Klasör İzinleri…", "Folder Permissions…"), #selector(showPermissions)),
+            .separator(),
+            item(L("Hakkında", "About"), #selector(showAbout)),
+        ])
         return main
     }
 }

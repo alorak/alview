@@ -17,6 +17,19 @@ final class AppModel {
     /// macOS did not let us list the folder; only the opened picture is shown.
     private(set) var isFolderBlocked = false
     private(set) var isUnreadable = false
+    /// It is unreadable because macOS protects its folder.
+    private(set) var isPictureBlocked = false
+    /// Replaced in tests, which cannot take a permission away.
+    @ObservationIgnored var lister: @Sendable (String) throws -> [String] = { try ImageFiles.list(folder: $0) }
+    /// Replaced in tests. Starts next to the open folder, so that its neighbours are in view.
+    @ObservationIgnored var askForFolder: (String?) -> URL? = { current in
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.message = L("Görsellerini görmek istediğin klasörü seç", "Choose the folder whose pictures you want to see")
+        if let current { panel.directoryURL = URL(fileURLWithPath: current.folderPath) }
+        return panel.runModal() == .OK ? panel.url : nil
+    }
     private(set) var zoomPercent = 100
     private(set) var fits = true
     private(set) var notice: String?
@@ -50,7 +63,11 @@ final class AppModel {
         self.library = library
         canvas.menu = PictureMenu(model: self) { [weak self] in self?.current }
         canvas.onStep = { [weak self] in self?.step($0) }
-        canvas.onLoad = { [weak self] in self?.isUnreadable = !$0 }
+        canvas.onLoad = { [weak self] isReadable in
+            guard let self else { return }
+            self.isUnreadable = !isReadable
+            self.isPictureBlocked = !isReadable && self.current.map { Permission.isMissing(for: $0) } ?? false
+        }
         canvas.onZoom = { [weak self] percent, fits in
             guard let self else { return }
             if self.zoomPercent != percent { self.zoomPercent = percent }
@@ -71,6 +88,9 @@ final class AppModel {
     var subject: String? { isBrowsing ? browsed : current }
 
     // MARK: Sorting
+
+    /// The open list is a folder that macOS keeps from us.
+    var isListBlocked: Bool { tab == .folder && isFolderBlocked && folderItems.isEmpty }
 
     var sort: ListSort {
         get { tab == .folder ? folderSort : markedSort }
@@ -110,7 +130,7 @@ final class AppModel {
     func openTab(_ tab: Tab) {
         self.tab = tab
         switch tab {
-        case .folder: if current == nil, !folderItems.isEmpty { browse() } else { isBrowsing = false }
+        case .folder: if current == nil, !folderItems.isEmpty || isFolderBlocked { browse() } else { isBrowsing = false }
         // With nothing to show, the open picture stays, ready for its first star or label.
         case .star, .label: if !items.isEmpty || (tab == .label && labelFilter != nil) { browse() }
         }
@@ -124,7 +144,7 @@ final class AppModel {
     }
 
     func browse() {
-        guard isBrowsing || current != nil || !items.isEmpty || tab == .label else { return }
+        guard isBrowsing || current != nil || !items.isEmpty || tab == .label || isFolderBlocked else { return }
         browsed = current.flatMap { items.contains($0) ? $0 : nil }
         isLabelPickerOpen = false
         isBrowsing = true
@@ -145,7 +165,7 @@ final class AppModel {
 
     // MARK: Opening
 
-    func open(_ urls: [URL]) {
+    func open(_ urls: [URL], asGrid: Bool = false) {
         guard let url = urls.first(where: \.isFileURL) else { return }
         let path = url.filePath
         var isDirectory: ObjCBool = false
@@ -154,12 +174,16 @@ final class AppModel {
         }
         if isDirectory.boolValue {
             Task {
-                let found = await Self.list(path)
-                guard let found, let first = folderSort.apply(to: found.paths, info: found.info).first else {
+                let found: Listing
+                do { found = try await list(path) } catch where Permission.isMissing(error) {
+                    return showBlockedFolder(path)
+                } catch { return say(error.localizedDescription) }
+                guard let first = folderSort.apply(to: found.paths, info: found.info).first else {
                     return say(L("Bu klasörde görsel yok.", "There are no pictures in this folder."))
                 }
                 tab = .folder
                 select(first)
+                if asGrid { browse() }
             }
         } else if ImageFiles.isImage(path) {
             tab = .folder
@@ -177,6 +201,12 @@ final class AppModel {
         if panel.runModal() == .OK { open(panel.urls) }
     }
 
+    /// Opens another folder the way this one is shown: as a grid, or at its first picture.
+    func chooseFolder() {
+        guard let url = askForFolder(folder) else { return }
+        open([url], asGrid: isBrowsing)
+    }
+
     /// Opens a picture of the list.
     func select(_ path: String) {
         isBrowsing = false
@@ -190,18 +220,28 @@ final class AppModel {
         if folder != path.folderPath {
             folder = path.folderPath
             folderItems = [path]
+            isFolderBlocked = false
             refreshFolder()
         }
         settle()
+    }
+
+    /// The user is back in alview, perhaps from Finder or System Settings.
+    func refresh() {
+        if isPictureBlocked, let current { canvas.show(current) }
+        refreshFolder()
+        refreshMarked()
+        followMovedFiles()
     }
 
     /// Reads the folder again, for files that were added or removed meanwhile.
     func refreshFolder() {
         guard let folder else { return }
         Task {
-            let found = await Self.list(folder)
+            var found: Listing?, isBlocked = false
+            do { found = try await list(folder) } catch { isBlocked = Permission.isMissing(error) }
             guard folder == self.folder else { return }
-            isFolderBlocked = found == nil
+            isFolderBlocked = isBlocked
             if let found { add(found.info) }
             let items = folderSort.apply(to: found?.paths ?? current.map { [$0] } ?? [], info: info)
             if items != folderItems { folderItems = items }
@@ -216,9 +256,23 @@ final class AppModel {
         }
     }
 
-    private static func list(_ folder: String) async -> (paths: [String], info: [String: ListSort.FileInfo])? {
-        await Task.detached(priority: .userInitiated) {
-            (try? ImageFiles.list(folder: folder)).map { ($0, ListSort.info(of: $0)) }
+    /// Opens the folder without a picture; the grid then says what is missing.
+    private func showBlockedFolder(_ path: String) {
+        close()
+        folder = path
+        folderItems = []
+        isFolderBlocked = true
+        tab = .folder
+        browse()
+    }
+
+    private typealias Listing = (paths: [String], info: [String: ListSort.FileInfo])
+
+    private func list(_ folder: String) async throws -> Listing {
+        let lister = lister
+        return try await Task.detached(priority: .userInitiated) {
+            let paths = try lister(folder)
+            return (paths, ListSort.info(of: paths))
         }.value
     }
 
@@ -375,6 +429,8 @@ final class AppModel {
         current = nil
         canvas.show(nil)
     }
+
+    func openFolderPermissions() { NSWorkspace.shared.open(Permission.settings) }
 
     func reveal(_ path: String) {
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
