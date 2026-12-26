@@ -34,15 +34,14 @@ struct PermissionNotice: View {
         VStack(spacing: isCompact ? 9 : 12) {
             Image(systemName: "folder.badge.questionmark")
                 .font(.system(size: isCompact ? 20 : 38, weight: .light)).foregroundStyle(Theme.faint)
-            Text(L("Bu klasör için izin gerekiyor", "This folder needs permission"))
+            Text(String(localized: "This folder needs permission"))
                 .font(.system(size: isCompact ? 12 : 16, weight: .bold)).foregroundStyle(Theme.text)
-            Text(L("macOS, alview'un buradaki görselleri görmesine izin vermiyor. Sistem Ayarları'nda alview'u bulup bu klasörü aç.",
-                   "macOS does not let alview see the pictures here. Find alview in System Settings and turn this folder on."))
+            Text(String(localized: "macOS does not let alview see the pictures here. Find alview in System Settings and turn this folder on."))
                 .font(.system(size: isCompact ? 11 : 13)).lineSpacing(3).foregroundStyle(Theme.muted)
                 .frame(maxWidth: 400)
                 .fixedSize(horizontal: false, vertical: true)
             Button { NSWorkspace.shared.open(Permission.settings) } label: {
-                Text(isCompact ? L("Ayarları aç", "Open Settings") : L("Sistem Ayarlarını aç", "Open System Settings"))
+                Text(isCompact ? String(localized: "Open Settings") : String(localized: "Open System Settings"))
                     .font(.system(size: isCompact ? 11.5 : 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, isCompact ? 12 : 16)

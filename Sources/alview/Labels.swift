@@ -34,7 +34,7 @@ struct LabelPicker: View {
                 .frame(height: min(CGFloat(model.library.labels.count) * 32 - 2, 320))
                 Divider().padding(.vertical, 4)
                 Button { model.isNamingLabel = true } label: {
-                    Label(L("Yeni etiket", "New label"), systemImage: "plus")
+                    Label(String(localized: "New label"), systemImage: "plus")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.accentText)
                 }
@@ -83,7 +83,7 @@ struct LabelEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
-            Text(label == nil ? L("Yeni etiket", "New label") : L("Etiketi düzenle", "Edit label"))
+            Text(label == nil ? String(localized: "New label") : String(localized: "Edit label"))
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(Theme.text)
             TextField(color.title, text: $name)
@@ -105,8 +105,8 @@ struct LabelEditor: View {
             }
             HStack {
                 Spacer()
-                Button(L("Vazgeç", "Cancel"), action: cancel).keyboardShortcut(.cancelAction)
-                Button(label == nil ? L("Ekle", "Add") : L("Kaydet", "Save")) { save(name, color) }
+                Button(String(localized: "Cancel"), action: cancel).keyboardShortcut(.cancelAction)
+                Button(label == nil ? String(localized: "Add") : String(localized: "Save")) { save(name, color) }
                     .keyboardShortcut(.defaultAction)
             }
         }

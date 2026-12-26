@@ -43,10 +43,9 @@ struct BrowseView: View {
     private var empty: some View {
         VStack(spacing: 10) {
             Image(systemName: "photo.on.rectangle.angled").font(.system(size: 38, weight: .light)).foregroundStyle(Theme.faint)
-            Text(L("Burada henüz görsel yok", "No pictures here yet")).font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.text)
+            Text(String(localized: "No pictures here yet")).font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.text)
             if model.tab == .label {
-                Text(L("Bir görsel açıkken L'ye basarak ya da sağ tıklayarak etiketleyebilirsin.",
-                       "Press L while a picture is open, or right-click one, to label it."))
+                Text(String(localized: "Press L while a picture is open, or right-click one, to label it."))
                     .font(.system(size: 13)).foregroundStyle(Theme.muted)
             }
         }

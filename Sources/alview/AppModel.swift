@@ -26,7 +26,7 @@ final class AppModel {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
-        panel.message = L("Görsellerini görmek istediğin klasörü seç", "Choose the folder whose pictures you want to see")
+        panel.message = String(localized: "Choose the folder whose pictures you want to see")
         if let current { panel.directoryURL = URL(fileURLWithPath: current.folderPath) }
         return panel.runModal() == .OK ? panel.url : nil
     }
@@ -170,7 +170,7 @@ final class AppModel {
         let path = url.filePath
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
-            return say(L("Dosya bulunamadı.", "File not found."))
+            return say(String(localized: "File not found."))
         }
         if isDirectory.boolValue {
             Task {
@@ -179,7 +179,7 @@ final class AppModel {
                     return showBlockedFolder(path)
                 } catch { return say(error.localizedDescription) }
                 guard let first = folderSort.apply(to: found.paths, info: found.info).first else {
-                    return say(L("Bu klasörde görsel yok.", "There are no pictures in this folder."))
+                    return say(String(localized: "There are no pictures in this folder."))
                 }
                 tab = .folder
                 select(first)
@@ -189,7 +189,7 @@ final class AppModel {
             tab = .folder
             select(path)
         } else {
-            say(L("alview yalnızca görselleri açar.", "alview only opens pictures."))
+            say(String(localized: "alview only opens pictures."))
         }
     }
 
@@ -197,7 +197,7 @@ final class AppModel {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.allowedContentTypes = [.image]
-        panel.message = L("Bir görsel ya da klasör seç", "Choose a picture or a folder")
+        panel.message = String(localized: "Choose a picture or a folder")
         if panel.runModal() == .OK { open(panel.urls) }
     }
 
@@ -317,11 +317,10 @@ final class AppModel {
         let count = library.count(label.id)
         if count > 0 {
             let alert = NSAlert()
-            alert.messageText = L("“\(label.name)” etiketi silinsin mi?", "Delete the label “\(label.name)”?")
-            alert.informativeText = L("Etiket \(count) görselden kalkar. Görseller silinmez.",
-                                      "It is removed from \(count) picture(s). The pictures are not deleted.")
-            alert.addButton(withTitle: L("Etiketi Sil", "Delete Label")).hasDestructiveAction = true
-            alert.addButton(withTitle: L("Vazgeç", "Cancel"))
+            alert.messageText = String(localized: "Delete the label “\(label.name)”?")
+            alert.informativeText = String(localized: "It is removed from \(count) picture(s). The pictures are not deleted.")
+            alert.addButton(withTitle: String(localized: "Delete Label")).hasDestructiveAction = true
+            alert.addButton(withTitle: String(localized: "Cancel"))
             guard alert.runModal() == .alertFirstButtonReturn else { return }
         }
         if labelFilter == label.id { labelFilter = nil }
@@ -339,13 +338,13 @@ final class AppModel {
     func copy(_ path: String) {
         pasteboard.clearContents()
         pasteboard.writeObjects([URL(fileURLWithPath: path) as NSURL])
-        say(L("Görsel kopyalandı", "Picture copied"))
+        say(String(localized: "Picture copied"))
     }
 
     func copyPath(_ path: String) {
         pasteboard.clearContents()
         pasteboard.setString(path, forType: .string)
-        say(L("Yol kopyalandı", "Path copied"))
+        say(String(localized: "Path copied"))
     }
 
     func askForName(_ path: String) {
@@ -353,11 +352,11 @@ final class AppModel {
         let field = NSTextField(string: (path.fileName as NSString).deletingPathExtension)
         field.frame = NSRect(x: 0, y: 0, width: 260, height: 24)
         let alert = NSAlert()
-        alert.messageText = L("Görseli yeniden adlandır", "Rename the picture")
-        alert.informativeText = L("Uzantısı aynı kalır: .\(ext)", "The extension stays the same: .\(ext)")
+        alert.messageText = String(localized: "Rename the picture")
+        alert.informativeText = String(localized: "The extension stays the same: .\(ext)")
         alert.accessoryView = field
-        alert.addButton(withTitle: L("Yeniden Adlandır", "Rename"))
-        alert.addButton(withTitle: L("Vazgeç", "Cancel"))
+        alert.addButton(withTitle: String(localized: "Rename"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = field
         if alert.runModal() == .alertFirstButtonReturn { rename(path, to: field.stringValue) }
     }
@@ -376,11 +375,11 @@ final class AppModel {
             if current == path { load(new) }
             let old = (path.fileName as NSString).deletingPathExtension
             undo.registerUndo(withTarget: self) { model in MainActor.assumeIsolated { model.rename(new, to: old) } }
-            undo.setActionName(L("Yeniden Adlandır", "Rename"))
+            undo.setActionName(String(localized: "Rename"))
         } catch ImageFiles.RenameError.invalidName {
-            say(L("Bu ad kullanılamaz.", "This name cannot be used."))
+            say(String(localized: "This name cannot be used."))
         } catch ImageFiles.RenameError.nameTaken {
-            say(L("Bu adda bir dosya zaten var.", "There is already a file with this name."))
+            say(String(localized: "There is already a file with this name."))
         } catch {
             say(error.localizedDescription)
         }
@@ -406,12 +405,12 @@ final class AppModel {
         } else {
             settle()
         }
-        guard let place = place as URL? else { return say(L("Çöpe taşındı", "Moved to Trash")) }
+        guard let place = place as URL? else { return say(String(localized: "Moved to Trash")) }
         undo.registerUndo(withTarget: self) { model in
             MainActor.assumeIsolated { model.putBack(place, to: path, entry) }
         }
-        undo.setActionName(L("Çöpe Taşı", "Move to Trash"))
-        say(L("Çöpe taşındı. Geri almak için ⌘Z", "Moved to Trash. Press ⌘Z to undo"))
+        undo.setActionName(String(localized: "Move to Trash"))
+        say(String(localized: "Moved to Trash. Press ⌘Z to undo"))
     }
 
     private func putBack(_ place: URL, to path: String, _ entry: Library.Entry?) {

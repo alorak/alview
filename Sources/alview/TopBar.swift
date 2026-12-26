@@ -9,7 +9,7 @@ struct TopBar: View {
             if model.isBrowsing {
                 if !isFolderInSidebar { chip }
                 if !model.isListBlocked {
-                    Text(L("\(model.items.count) görsel", "\(model.items.count) \(model.items.count == 1 ? "picture" : "pictures")"))
+                    Text(Self.pictures(model.items.count))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text2)
                 }
@@ -30,13 +30,17 @@ struct TopBar: View {
             Spacer(minLength: 5)
             if model.isBrowsing { if !model.isListBlocked { sortMenu } } else if let current = model.current { tools(current) }
             IconButton(symbol: "sidebar.left", isOn: model.showsSidebar, isBoxed: true,
-                       help: L("Kenar çubuğu (B)", "Sidebar (B)")) { model.showsSidebar.toggle() }
+                       help: String(localized: "Sidebar (B)")) { model.showsSidebar.toggle() }
         }
         .padding(.leading, 94)
         .padding(.trailing, 14)
         .frame(height: 52)
         .background(Theme.surface, ignoresSafeAreaEdges: [])
         .overlay(alignment: .bottom) { Theme.border.frame(height: 1) }
+    }
+
+    private static func pictures(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 picture") : String(localized: "\(count) pictures")
     }
 
     /// The sidebar names the open folder itself.
@@ -60,14 +64,14 @@ struct TopBar: View {
                     Text((model.folder ?? "").fileName)
                 case .star:
                     Image(systemName: "star.fill").font(.system(size: 10))
-                    Text(L("Yıldızlılar", "Starred"))
+                    Text(String(localized: "Starred"))
                 case .label:
                     if let label = model.library.labels.first(where: { $0.id == model.labelFilter }) {
                         Circle().fill(label.tint).frame(width: 9, height: 9)
                         Text(label.name)
                     } else {
                         Image(systemName: "tag").font(.system(size: 10, weight: .bold))
-                        Text(L("Etiketler", "Labels"))
+                        Text(String(localized: "Labels"))
                     }
                 }
                 if !model.isBrowsing { Image(systemName: "square.grid.2x2").font(.system(size: 10, weight: .semibold)).opacity(0.7) }
@@ -85,17 +89,17 @@ struct TopBar: View {
         .frame(maxWidth: 200, alignment: .leading)
         .fixedSize(horizontal: true, vertical: false)
         .allowsHitTesting(!model.isBrowsing)
-        .help(model.isBrowsing ? "" : L("Bütün görselleri göster (Esc)", "Show all pictures (Esc)"))
+        .help(model.isBrowsing ? "" : String(localized: "Show all pictures (Esc)"))
     }
 
     private var sortMenu: some View {
         let sort = model.sort, directions = sort.key.directions
         return Menu {
-            Picker(L("Sırala", "Sort by"), selection: Binding { sort.key } set: { model.sort = ListSort($0) }) {
+            Picker(String(localized: "Sort by"), selection: Binding { sort.key } set: { model.sort = ListSort($0) }) {
                 ForEach(model.sortKeys, id: \.self) { Text($0.title) }
             }
             .pickerStyle(.inline)
-            Picker(L("Yön", "Order"), selection: Binding { sort.ascending } set: { model.sort = ListSort(sort.key, ascending: $0) }) {
+            Picker(String(localized: "Order"), selection: Binding { sort.ascending } set: { model.sort = ListSort(sort.key, ascending: $0) }) {
                 Text(directions.0).tag(true)
                 Text(directions.1).tag(false)
             }
@@ -111,15 +115,14 @@ struct TopBar: View {
         .menuIndicator(.hidden)
         .buttonStyle(BarButtonStyle(isOn: false, isBoxed: true, width: 122))
         .fixedSize()
-        .help(L("Sırala: \(sort.key.title), \(sort.ascending ? directions.0 : directions.1)",
-                "Sort: \(sort.key.title), \(sort.ascending ? directions.0 : directions.1)"))
+        .help(String(localized: "Sort: \(sort.key.title), \(sort.ascending ? directions.0 : directions.1)"))
     }
 
     @ViewBuilder private func tools(_ current: String) -> some View {
         let items = model.items
         let isStarred = model.library.isStarred(current)
         HStack(spacing: 4) {
-            IconButton(symbol: "chevron.left", help: L("Önceki (←)", "Previous (←)")) { model.step(-1) }
+            IconButton(symbol: "chevron.left", help: String(localized: "Previous (←)")) { model.step(-1) }
                 .disabled(!model.canStep(-1))
             HStack(spacing: 4) {
                 Text(items.firstIndex(of: current).map { "\($0 + 1)" } ?? "–").fontWeight(.bold)
@@ -133,14 +136,14 @@ struct TopBar: View {
             .frame(height: 34)
             .background(Theme.surface2, in: .rect(cornerRadius: 7))
             .overlay { RoundedRectangle(cornerRadius: 7).stroke(Theme.border) }
-            IconButton(symbol: "chevron.right", help: L("Sonraki (→)", "Next (→)")) { model.step(1) }
+            IconButton(symbol: "chevron.right", help: String(localized: "Next (→)")) { model.step(1) }
                 .disabled(!model.canStep(1))
         }
         Theme.border.frame(width: 1, height: 26)
         HStack(spacing: 6) {
             IconButton(symbol: isStarred ? "star.fill" : "star", tint: isStarred ? Theme.star : nil, isBoxed: true,
-                       help: isStarred ? L("Yıldızı kaldır (S)", "Remove star (S)") : L("Yıldızla (S)", "Star (S)")) { model.toggleStar() }
-            IconButton(symbol: "tag", isOn: model.isLabelPickerOpen, isBoxed: true, help: L("Etiketler (L)", "Labels (L)")) {
+                       help: isStarred ? String(localized: "Remove star (S)") : String(localized: "Star (S)")) { model.toggleStar() }
+            IconButton(symbol: "tag", isOn: model.isLabelPickerOpen, isBoxed: true, help: String(localized: "Labels (L)")) {
                 model.isLabelPickerOpen.toggle()
             }
             .popover(isPresented: $model.isLabelPickerOpen, arrowEdge: .bottom) { LabelPicker(model: model) }
@@ -152,7 +155,7 @@ struct TopBar: View {
                 .frame(width: 74)
             }
             .buttonStyle(BarButtonStyle(isOn: !model.fits, isBoxed: true, width: 74))
-            .help(model.fits ? L("Gerçek boyut (⌘1)", "Actual size (⌘1)") : L("Pencereye sığdır (⌘0)", "Fit to window (⌘0)"))
+            .help(model.fits ? String(localized: "Actual size (⌘1)") : String(localized: "Fit to window (⌘0)"))
         }
     }
 }

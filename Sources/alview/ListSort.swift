@@ -7,19 +7,19 @@ struct ListSort: Equatable {
 
         var title: String {
             switch self {
-            case .added: L("Eklenme", "Date added")
-            case .name: L("Ad", "Name")
-            case .date: L("Tarih", "Date")
-            case .size: L("Boyut", "Size")
+            case .added: String(localized: "Date added")
+            case .name: String(localized: "Name")
+            case .date: String(localized: "Date")
+            case .size: String(localized: "Size")
             }
         }
 
         /// The names of the two directions: ascending, descending.
         var directions: (String, String) {
             switch self {
-            case .added, .date: (L("Eskiden yeniye", "Oldest first"), L("Yeniden eskiye", "Newest first"))
-            case .name: (L("A'dan Z'ye", "A to Z"), L("Z'den A'ya", "Z to A"))
-            case .size: (L("Küçükten büyüğe", "Smallest first"), L("Büyükten küçüğe", "Largest first"))
+            case .added, .date: (String(localized: "Oldest first"), String(localized: "Newest first"))
+            case .name: (String(localized: "A to Z"), String(localized: "Z to A"))
+            case .size: (String(localized: "Smallest first"), String(localized: "Largest first"))
             }
         }
     }

@@ -75,18 +75,18 @@ struct RootView: View {
                     .contentShape(.circle)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(step < 0 ? L("Önceki", "Previous") : L("Sonraki", "Next"))
+            .accessibilityLabel(step < 0 ? String(localized: "Previous") : String(localized: "Next"))
         }
     }
 
     private var welcome: some View {
         VStack(spacing: 14) {
             Image(systemName: "photo.on.rectangle.angled").font(.system(size: 44, weight: .light)).foregroundStyle(Theme.faint)
-            Text(L("Bir görsel aç", "Open a picture")).font(.system(size: 19, weight: .bold)).foregroundStyle(Theme.text)
-            Text(L("Dosyayı ya da klasörü buraya sürükleyebilirsin.", "You can also drop a file or a folder here."))
+            Text(String(localized: "Open a picture")).font(.system(size: 19, weight: .bold)).foregroundStyle(Theme.text)
+            Text(String(localized: "You can also drop a file or a folder here."))
                 .font(.system(size: 13)).foregroundStyle(Theme.muted)
             Button { model.chooseFile() } label: {
-                Text(L("Görsel seç", "Choose picture"))
+                Text(String(localized: "Choose picture"))
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
@@ -103,7 +103,7 @@ struct RootView: View {
         let exists = FileManager.default.fileExists(atPath: path)
         return VStack(spacing: 10) {
             Image(systemName: "photo.badge.exclamationmark").font(.system(size: 38, weight: .light)).foregroundStyle(Theme.faint)
-            Text(exists ? L("Bu görsel açılamadı", "This picture cannot be opened") : L("Dosya artık burada değil", "The file is no longer here"))
+            Text(exists ? String(localized: "This picture cannot be opened") : String(localized: "The file is no longer here"))
                 .font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.text)
             Text(path).font(.system(size: 12)).foregroundStyle(Theme.muted).multilineTextAlignment(.center).textSelection(.enabled)
         }

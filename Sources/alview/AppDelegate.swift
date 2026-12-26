@@ -150,18 +150,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case #selector(next): return model.canStep(1)
         case #selector(star):
             let isStarred = model.subject.map { model.library.isStarred($0) } ?? false
-            item.title = isStarred ? L("Yıldızı Kaldır", "Remove Star") : L("Yıldızla", "Star")
+            item.title = isStarred ? String(localized: "Remove Star") : String(localized: "Star")
             return model.subject != nil
         case #selector(openLabels): return model.current != nil && !model.isFullScreen && !model.isBrowsing
         case #selector(copy(_:)), #selector(copyPath), #selector(rename), #selector(trash), #selector(reveal):
             return model.subject != nil
         case #selector(browse):
-            item.title = model.isBrowsing ? L("Görsele Dön", "Back to Picture") : L("Bütün Görselleri Göster", "Show All Pictures")
+            item.title = model.isBrowsing ? String(localized: "Back to Picture") : String(localized: "Show All Pictures")
             return model.current != nil
         case #selector(zoomIn), #selector(zoomOut), #selector(fit), #selector(actualSize):
             return model.current != nil && !model.isBrowsing
         case #selector(toggleSidebar):
-            item.title = model.showsSidebar ? L("Kenar Çubuğunu Gizle", "Hide Sidebar") : L("Kenar Çubuğunu Göster", "Show Sidebar")
+            item.title = model.showsSidebar ? String(localized: "Hide Sidebar") : String(localized: "Show Sidebar")
             return !model.isFullScreen
         default: return true
         }
@@ -185,57 +185,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         let app = NSApplication.self
         add("alview", [
-            item(L("alview Hakkında", "About alview"), #selector(showAbout)),
+            item(String(localized: "About alview"), #selector(showAbout)),
             .separator(),
-            item(L("alview'u Gizle", "Hide alview"), #selector(app.hide(_:)), "h"),
-            item(L("Diğerlerini Gizle", "Hide Others"), #selector(app.hideOtherApplications(_:)), "h", [.command, .option]),
+            item(String(localized: "Hide alview"), #selector(app.hide(_:)), "h"),
+            item(String(localized: "Hide Others"), #selector(app.hideOtherApplications(_:)), "h", [.command, .option]),
             .separator(),
-            item(L("alview'dan Çık", "Quit alview"), #selector(app.terminate(_:)), "q"),
+            item(String(localized: "Quit alview"), #selector(app.terminate(_:)), "q"),
         ])
-        add(L("Dosya", "File"), [
-            item(L("Aç…", "Open…"), #selector(openFile), "o"),
-            item(L("Finder'da Göster", "Show in Finder"), #selector(reveal), "r"),
+        add(String(localized: "File"), [
+            item(String(localized: "Open…"), #selector(openFile), "o"),
+            item(String(localized: "Show in Finder"), #selector(reveal), "r"),
             .separator(),
-            item(L("Yeniden Adlandır…", "Rename…"), #selector(rename)),
-            item(L("Çöpe Taşı", "Move to Trash"), #selector(trash), "\u{8}"),
+            item(String(localized: "Rename…"), #selector(rename)),
+            item(String(localized: "Move to Trash"), #selector(trash), "\u{8}"),
             .separator(),
-            item(L("Kapat", "Close"), #selector(NSWindow.performClose(_:)), "w"),
+            item(String(localized: "Close"), #selector(NSWindow.performClose(_:)), "w"),
         ])
-        add(L("Düzen", "Edit"), [
-            item(L("Geri Al", "Undo"), Selector(("undo:")), "z"),
-            item(L("Yinele", "Redo"), Selector(("redo:")), "z", [.command, .shift]),
+        add(String(localized: "Edit"), [
+            item(String(localized: "Undo"), Selector(("undo:")), "z"),
+            item(String(localized: "Redo"), Selector(("redo:")), "z", [.command, .shift]),
             .separator(),
-            item(L("Kes", "Cut"), #selector(NSText.cut(_:)), "x"),
-            item(L("Kopyala", "Copy"), #selector(NSText.copy(_:)), "c"),
-            item(L("Yolu Kopyala", "Copy Path"), #selector(copyPath), "c", [.command, .option]),
-            item(L("Yapıştır", "Paste"), #selector(NSText.paste(_:)), "v"),
-            item(L("Tümünü Seç", "Select All"), #selector(NSText.selectAll(_:)), "a"),
+            item(String(localized: "Cut"), #selector(NSText.cut(_:)), "x"),
+            item(String(localized: "Copy"), #selector(NSText.copy(_:)), "c"),
+            item(String(localized: "Copy Path"), #selector(copyPath), "c", [.command, .option]),
+            item(String(localized: "Paste"), #selector(NSText.paste(_:)), "v"),
+            item(String(localized: "Select All"), #selector(NSText.selectAll(_:)), "a"),
         ])
-        add(L("Görsel", "Picture"), [
-            item(L("Önceki", "Previous"), #selector(previous), "[" ),
-            item(L("Sonraki", "Next"), #selector(next), "]"),
+        add(String(localized: "Picture"), [
+            item(String(localized: "Previous"), #selector(previous), "[" ),
+            item(String(localized: "Next"), #selector(next), "]"),
             .separator(),
-            item(L("Yıldızla", "Star"), #selector(star), "d"),
-            item(L("Etiketler…", "Labels…"), #selector(openLabels), "l"),
+            item(String(localized: "Star"), #selector(star), "d"),
+            item(String(localized: "Labels…"), #selector(openLabels), "l"),
         ])
-        add(L("Görüntü", "View"), [
-            item(L("Yakınlaştır", "Zoom In"), #selector(zoomIn), "+"),
-            item(L("Uzaklaştır", "Zoom Out"), #selector(zoomOut), "-"),
-            item(L("Pencereye Sığdır", "Fit to Window"), #selector(fit), "0"),
-            item(L("Gerçek Boyut", "Actual Size"), #selector(actualSize), "1"),
+        add(String(localized: "View"), [
+            item(String(localized: "Zoom In"), #selector(zoomIn), "+"),
+            item(String(localized: "Zoom Out"), #selector(zoomOut), "-"),
+            item(String(localized: "Fit to Window"), #selector(fit), "0"),
+            item(String(localized: "Actual Size"), #selector(actualSize), "1"),
             .separator(),
-            item(L("Bütün Görselleri Göster", "Show All Pictures"), #selector(browse), "g"),
-            item(L("Kenar Çubuğunu Gizle", "Hide Sidebar"), #selector(toggleSidebar), "b"),
-            item(L("Tam Ekran", "Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+            item(String(localized: "Show All Pictures"), #selector(browse), "g"),
+            item(String(localized: "Hide Sidebar"), #selector(toggleSidebar), "b"),
+            item(String(localized: "Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
-        add(L("Pencere", "Window"), [
-            item(L("Küçült", "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"),
-            item(L("Büyüt", "Zoom"), #selector(NSWindow.performZoom(_:))),
+        add(String(localized: "Window"), [
+            item(String(localized: "Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item(String(localized: "Zoom"), #selector(NSWindow.performZoom(_:))),
         ])
-        NSApp.helpMenu = add(L("Yardım", "Help"), [
-            item(L("Klasör İzinleri…", "Folder Permissions…"), #selector(showPermissions)),
+        NSApp.helpMenu = add(String(localized: "Help"), [
+            item(String(localized: "Folder Permissions…"), #selector(showPermissions)),
             .separator(),
-            item(L("Hakkında", "About"), #selector(showAbout)),
+            item(String(localized: "About"), #selector(showAbout)),
         ])
         return main
     }

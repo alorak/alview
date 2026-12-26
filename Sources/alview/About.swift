@@ -12,9 +12,9 @@ struct AboutView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(L("HAKKINDA", "ABOUT")).font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(Theme.accentText)
+                    Text(String(localized: "ABOUT")).font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(Theme.accentText)
                     Text("alview").font(.system(size: 23, weight: .bold)).tracking(-0.9).foregroundStyle(Theme.text)
-                    Text("\(L("Sürüm", "Version")) \(version)").font(.system(size: 12)).foregroundStyle(Theme.muted)
+                    Text("\(String(localized: "Version")) \(version)").font(.system(size: 12)).foregroundStyle(Theme.muted)
                         .textSelection(.enabled)
                 }
                 Spacer()
@@ -22,22 +22,19 @@ struct AboutView: View {
                     .buttonStyle(BarButtonStyle(isOn: false, isBoxed: true, width: 34))
                     .keyboardShortcut(.cancelAction)
                     .focusEffectDisabled()
-                    .help(L("Kapat", "Close"))
-                    .accessibilityLabel(L("Kapat", "Close"))
+                    .help(String(localized: "Close"))
+                    .accessibilityLabel(String(localized: "Close"))
             }
             .padding(.bottom, 14)
 
-            paragraph(L("Tamamen bilgisayarında çalışan hızlı ve sade bir görsel görüntüleyici. Bir klasördeki görseller arasında gez, sevdiklerini yıldızla; farklı klasörlerdekileri renkli etiketlerle bir araya getir. Dosyaların bilgisayarından çıkmaz.",
-                        "A fast, simple picture viewer that works entirely on your computer. Browse the pictures of a folder, star your favourites, and bring pictures of different folders together with coloured labels. Your files never leave your computer."))
+            paragraph(String(localized: "A fast, simple picture viewer that works entirely on your computer. Browse the pictures of a folder, star your favourites, and bring pictures of different folders together with coloured labels. Your files never leave your computer."))
 
-            heading(L("Kaynak kodu", "Source code"))
-            paragraph(L("alview, MIT lisanslı açık kaynak bir uygulamadır. Kaynak kodu GitHub'dadır; sorun bildirmek veya öneri yazmak için de orayı kullanabilirsin.",
-                        "alview is open source under the MIT License. The source code and a place to report problems or suggest ideas are on GitHub."))
+            heading(String(localized: "Source code"))
+            paragraph(String(localized: "alview is open source under the MIT License. The source code and a place to report problems or suggest ideas are on GitHub."))
             link("github.com/alorak/alview", "https://github.com/alorak/alview")
 
-            heading(L("Web sitesi", "Website"))
-            paragraph(L("alview bir ALORAK projesidir. alorak.com; oyun, araç, eğitim ve bilim projelerinden oluşan açık bir koleksiyondur.",
-                        "alview is an ALORAK project. alorak.com is an open collection of games, tools, education and science projects."))
+            heading(String(localized: "Website"))
+            paragraph(String(localized: "alview is an ALORAK project. alorak.com is an open collection of games, tools, education and science projects."))
             // Without www the site has no valid certificate.
             link("alorak.com", "https://www.alorak.com")
         }

@@ -26,9 +26,9 @@ struct Sidebar: View {
 
     private var tabs: some View {
         HStack(spacing: 3) {
-            tab(.folder, "folder", model.folderItems.count, L("Klasör", "Folder"))
-            tab(.star, "star", model.library.starred.count, L("Yıldızlılar", "Starred"))
-            tab(.label, "tag", model.library.labelled(nil).count, L("Etiketler", "Labels"))
+            tab(.folder, "folder", model.folderItems.count, String(localized: "Folder"))
+            tab(.star, "star", model.library.starred.count, String(localized: "Starred"))
+            tab(.label, "tag", model.library.labelled(nil).count, String(localized: "Labels"))
         }
         .padding(3)
         .background(Theme.surface3, in: .rect(cornerRadius: 9))
@@ -82,11 +82,11 @@ struct Sidebar: View {
                     Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).frame(width: 12)
                 }
                 .buttonStyle(FolderButtonStyle(isOn: false))
-                .help(L("Başka bir klasör seç…", "Choose another folder…"))
-                .accessibilityLabel(L("Başka bir klasör seç", "Choose another folder"))
+                .help(String(localized: "Choose another folder…"))
+                .accessibilityLabel(String(localized: "Choose another folder"))
             } else {
                 Button { model.chooseFolder() } label: {
-                    Label(L("Klasör seç…", "Choose a folder…"), systemImage: "folder").frame(maxWidth: .infinity)
+                    Label(String(localized: "Choose a folder…"), systemImage: "folder").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(FolderButtonStyle(isOn: false))
             }
@@ -102,12 +102,12 @@ struct Sidebar: View {
             if !model.library.labels.isEmpty {
                 ScrollView {
                     VStack(spacing: 2) {
-                        row(nil, L("Tümü", "All"), model.library.labelled(nil).count)
+                        row(nil, String(localized: "All"), model.library.labelled(nil).count)
                         ForEach(model.library.labels) { label in
                             row(label, label.name, model.library.count(label.id))
                                 .contextMenu {
-                                    Button(L("Düzenle…", "Edit…")) { edited = label }
-                                    Button(L("Sil", "Delete"), role: .destructive) { model.deleteLabel(label) }
+                                    Button(String(localized: "Edit…")) { edited = label }
+                                    Button(String(localized: "Delete"), role: .destructive) { model.deleteLabel(label) }
                                 }
                                 .popover(isPresented: Binding { edited?.id == label.id } set: { if !$0 { edited = nil } },
                                          arrowEdge: .trailing) {
@@ -122,7 +122,7 @@ struct Sidebar: View {
                 .frame(height: min(CGFloat(model.library.labels.count + 1) * 32 - 2, 222))
             }
             Button { isAdding = true } label: {
-                Label(L("Yeni etiket", "New label"), systemImage: "plus")
+                Label(String(localized: "New label"), systemImage: "plus")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.accentText)
             }
@@ -189,12 +189,9 @@ struct Sidebar: View {
 
     private var empty: some View {
         switch model.tab {
-        case .folder: hint(L("Bir görsel açınca klasördeki diğerleri burada görünür.",
-                             "Open a picture to see the others in its folder here."))
-        case .star: hint(L("Yıldızladığın görseller burada toplanır. Yıldızlamak için S'ye bas.",
-                           "Pictures you star are collected here. Press S to star one."))
-        case .label: hint(L("Etiketlediğin görseller, hangi klasörde olursa olsun burada görünür. Etiketlemek için L'ye bas.",
-                            "Pictures you label appear here, whichever folder they are in. Press L to label one."))
+        case .folder: hint(String(localized: "Open a picture to see the others in its folder here."))
+        case .star: hint(String(localized: "Pictures you star are collected here. Press S to star one."))
+        case .label: hint(String(localized: "Pictures you label appear here, whichever folder they are in. Press L to label one."))
         }
     }
 

@@ -132,14 +132,14 @@ final class WindowTests: XCTestCase {
             menu.performActionForItem(at: index)
         }
 
-        try choose(L("Kopyala", "Copy"), in: menu(two))
+        try choose("Copy", in: menu(two))
         XCTAssertEqual((model.pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])?.first?.path, two)
-        try choose(L("Yolu Kopyala", "Copy Path"), in: menu(two))
+        try choose("Copy Path", in: menu(two))
         XCTAssertEqual(model.pasteboard.string(forType: .string), two)
 
-        try choose(L("Yıldızla", "Star"), in: menu(two))
-        XCTAssertEqual(menu(two).item(withTitle: L("Yıldızlı", "Starred"))?.state, .on)
-        try choose("Tatil", in: XCTUnwrap(menu(two).item(withTitle: L("Etiket Ekle", "Add Label"))?.submenu))
+        try choose("Star", in: menu(two))
+        XCTAssertEqual(menu(two).item(withTitle: "Starred")?.state, .on)
+        try choose("Tatil", in: XCTUnwrap(menu(two).item(withTitle: "Add Label")?.submenu))
         XCTAssertEqual(model.library.labels(of: two), [red])
 
         // The star and the label follow a new name, and undo.
@@ -161,7 +161,7 @@ final class WindowTests: XCTestCase {
         // To the Trash and back, with the star and the label.
         model.select(sea)
         try await Task.sleep(for: .milliseconds(50))
-        try choose(L("Çöpe Taşı", "Move to Trash"), in: menu(sea))
+        try choose("Move to Trash", in: menu(sea))
         XCTAssertFalse(FileManager.default.fileExists(atPath: sea))
         XCTAssertEqual(model.current, ten)
         XCTAssertEqual(model.folderItems, [one, ten])
@@ -211,7 +211,7 @@ final class WindowTests: XCTestCase {
         let one = try picture("Tatil/1.jpg", 1200, 800)
         model.open([URL(fileURLWithPath: one)])
         let menu = try XCTUnwrap(NSApp.mainMenu)
-        let places = [(menu.items.first?.submenu, L("alview Hakkında", "About alview")), (menu.items.last?.submenu, L("Hakkında", "About"))]
+        let places = [(menu.items.first?.submenu, "About alview"), (menu.items.last?.submenu, "About")]
         for (submenu, title) in places {
             let item = try XCTUnwrap(submenu?.item(withTitle: title))
             XCTAssertTrue(delegate.validateMenuItem(item))
@@ -455,10 +455,10 @@ final class WindowTests: XCTestCase {
         // Left of the sidebar button.
         click(window.frame.width - 14 - 34 - 10 - 61, window.frame.height - 26)
         try await until { !titles.isEmpty }
-        for title in [L("Ad", "Name"), L("Tarih", "Date"), L("Boyut", "Size"), L("A'dan Z'ye", "A to Z")] {
+        for title in ["Name", "Date", "Size", "A to Z"] {
             XCTAssertTrue(titles.contains(title), "\(titles)")
         }
-        XCTAssertFalse(titles.contains(L("Eklenme", "Date added")), "folders have no such date")
+        XCTAssertFalse(titles.contains("Date added"), "folders have no such date")
     }
 
     func testScrolledPicturesStayBelowTheTopBar() async throws {

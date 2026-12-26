@@ -22,10 +22,10 @@ final class PictureMenu: NSMenu, NSMenuDelegate {
         guard let path = path() else { return removeAllItems() }
         let model = model, library = model.library
         let isStarred = library.isStarred(path)
-        let star = Item(isStarred ? L("Yıldızlı", "Starred") : L("Yıldızla", "Star"), key: "s") { library.toggleStar(path) }
+        let star = Item(isStarred ? String(localized: "menu.starred", defaultValue: "Starred") : String(localized: "Star"), key: "s") { library.toggleStar(path) }
         star.state = isStarred ? .on : .off
 
-        let labels = NSMenuItem(title: L("Etiket Ekle", "Add Label"), action: nil, keyEquivalent: "")
+        let labels = NSMenuItem(title: String(localized: "Add Label"), action: nil, keyEquivalent: "")
         let list = NSMenu()
         list.items = library.labels.enumerated().map { index, label in
             let item = Item(label.name, key: index < 9 ? "\(index + 1)" : "") { library.toggle(label.id, path) }
@@ -35,23 +35,23 @@ final class PictureMenu: NSMenu, NSMenuDelegate {
         }
         if !model.isFullScreen {
             if !list.items.isEmpty { list.addItem(.separator()) }
-            list.addItem(Item(L("Yeni Etiket…", "New Label…")) { model.addNewLabel(to: path) })
+            list.addItem(Item(String(localized: "New Label…")) { model.addNewLabel(to: path) })
         }
         labels.submenu = list
         labels.isEnabled = !list.items.isEmpty
 
         items = [
-            Item(L("Yeniden Adlandır…", "Rename…"), key: "r") { model.askForName(path) },
+            Item(String(localized: "Rename…"), key: "r") { model.askForName(path) },
             .separator(),
-            Item(L("Çöpe Taşı", "Move to Trash"), key: "\u{8}") { model.trash(path) },
+            Item(String(localized: "Move to Trash"), key: "\u{8}") { model.trash(path) },
             .separator(),
-            Item(L("Kopyala", "Copy"), key: "c", .command) { model.copy(path) },
-            Item(L("Yolu Kopyala", "Copy Path")) { model.copyPath(path) },
+            Item(String(localized: "Copy"), key: "c", .command) { model.copy(path) },
+            Item(String(localized: "Copy Path")) { model.copyPath(path) },
             .separator(),
             star,
             labels,
             .separator(),
-            Item(L("Finder'da Göster", "Show in Finder")) { model.reveal(path) },
+            Item(String(localized: "Show in Finder")) { model.reveal(path) },
         ]
     }
 

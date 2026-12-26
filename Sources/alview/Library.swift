@@ -27,16 +27,16 @@ enum LabelColor: String, Codable, CaseIterable {
 
     var title: String {
         switch self {
-        case .red: L("Kırmızı", "Red")
-        case .orange: L("Turuncu", "Orange")
-        case .yellow: L("Sarı", "Yellow")
-        case .green: L("Yeşil", "Green")
-        case .teal: L("Turkuaz", "Teal")
-        case .blue: L("Mavi", "Blue")
-        case .purple: L("Mor", "Purple")
-        case .pink: L("Pembe", "Pink")
-        case .brown: L("Kahverengi", "Brown")
-        case .gray: L("Gri", "Gray")
+        case .red: String(localized: "Red")
+        case .orange: String(localized: "Orange")
+        case .yellow: String(localized: "Yellow")
+        case .green: String(localized: "Green")
+        case .teal: String(localized: "Teal")
+        case .blue: String(localized: "Blue")
+        case .purple: String(localized: "Purple")
+        case .pink: String(localized: "Pink")
+        case .brown: String(localized: "Brown")
+        case .gray: String(localized: "Gray")
         }
     }
 }

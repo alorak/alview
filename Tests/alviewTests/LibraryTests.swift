@@ -110,4 +110,31 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(go("x", 1, -1), "a")
         XCTAssertNil(ImageFiles.neighbor(of: "a", in: [], anchor: 0, step: 1))
     }
+
+    /// Every text of the code has a Turkish one; a missing one would show up in English.
+    func testEveryTextHasATurkishOne() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let table = try XCTUnwrap(NSDictionary(contentsOf: root.appending(path: "Resources/tr.lproj/Localizable.strings")) as? [String: String])
+        let call = try NSRegularExpression(pattern: #"String\(localized: "((?:[^"\\]|\\.)*)""#)
+        let value = try NSRegularExpression(pattern: #"\\\(([^)]*)\)"#)
+        var count = 0
+        for file in try FileManager.default.contentsOfDirectory(at: root.appending(path: "Sources/alview"), includingPropertiesForKeys: nil) {
+            let code = try String(contentsOf: file, encoding: .utf8)
+            for match in call.matches(in: code, range: NSRange(code.startIndex..., in: code)) {
+                let literal = String(code[Range(match.range(at: 1), in: code)!]) as NSString
+                var key = ""
+                var last = 0
+                for part in value.matches(in: literal as String, range: NSRange(location: 0, length: literal.length)) {
+                    key += literal.substring(with: NSRange(location: last, length: part.range.location - last))
+                    key += ["count", "number"].contains(literal.substring(with: part.range(at: 1))) ? "%lld" : "%@"
+                    last = part.range.location + part.range.length
+                }
+                key += literal.substring(from: last)
+                key = key.replacingOccurrences(of: "\\\"", with: "\"")
+                XCTAssertNotNil(table[key], "\(file.lastPathComponent): \(key)")
+                count += 1
+            }
+        }
+        XCTAssertGreaterThan(count, 100)
+    }
 }

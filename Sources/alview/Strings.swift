@@ -1,6 +1,5 @@
 import Foundation
 
-/// Turkish on a Turkish system, English everywhere else.
-let isTurkish = Locale.preferredLanguages.first?.hasPrefix("tr") ?? false
-
-func L(_ turkish: String, _ english: String) -> String { isTurkish ? turkish : english }
+/// Whether alview speaks Turkish. macOS picks the language among those the app has;
+/// the Turkish texts are in Resources/tr.lproj/Localizable.strings.
+let isTurkish = Bundle.main.preferredLocalizations.first == "tr"
