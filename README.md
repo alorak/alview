@@ -21,6 +21,7 @@
 - Previews of all pictures in the same folder in the sidebar
 - **Stars** and **coloured labels** that collect pictures from different folders
 - A label opens like a folder: all its pictures side by side, and inside one the arrow keys stay in that label
+- Sort the grid by name, date or file size; the arrow keys follow the same order
 - Right-click menu: rename, move to Trash, copy, copy path, star and label
 - Light and dark theme, English and Turkish, following your system
 

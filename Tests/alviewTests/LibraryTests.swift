@@ -74,6 +74,29 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(try ImageFiles.list(folder: folder.path).map(\.fileName), ["2.JPG", "10.png", "a.gif", "ş.webp"])
     }
 
+    func testSorting() {
+        let info: [String: ListSort.FileInfo] = [
+            "/x/b.png": .init(date: Date(timeIntervalSince1970: 3), size: 10),
+            "/x/a.png": .init(date: Date(timeIntervalSince1970: 1), size: 30),
+            "/y/10.png": .init(date: Date(timeIntervalSince1970: 2), size: 10),
+            "/y/9.png": .init(date: Date(timeIntervalSince1970: 4), size: 20),
+        ]
+        let list = ["/x/b.png", "/y/lost.png", "/y/10.png", "/x/a.png", "/y/9.png"]
+        func sorted(_ key: ListSort.Key, _ ascending: Bool? = nil) -> [String] {
+            ListSort(key, ascending: ascending).apply(to: list, info: info).map(\.fileName)
+        }
+        XCTAssertEqual(sorted(.added), list.map(\.fileName))
+        XCTAssertEqual(sorted(.added, true), list.reversed().map(\.fileName))
+        XCTAssertEqual(sorted(.name), ["9.png", "10.png", "a.png", "b.png", "lost.png"])
+        XCTAssertEqual(sorted(.date), ["9.png", "b.png", "10.png", "a.png", "lost.png"])
+        XCTAssertEqual(sorted(.date, true), ["a.png", "10.png", "b.png", "9.png", "lost.png"])
+        XCTAssertEqual(sorted(.size), ["a.png", "9.png", "10.png", "b.png", "lost.png"], "equal sizes go by name")
+        for key in ListSort.Key.allCases {
+            XCTAssertEqual(ListSort(stored: ListSort(key, ascending: true).stored), ListSort(key, ascending: true))
+        }
+        XCTAssertNil(ListSort(stored: "nonsense"))
+    }
+
     func testNeighbors() {
         let list = ["a", "b", "c"]
         func go(_ current: String?, _ anchor: Int, _ step: Int) -> String? {

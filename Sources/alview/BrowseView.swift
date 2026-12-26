@@ -36,7 +36,7 @@ struct BrowseView: View {
                 if let browsed { reader.scrollTo(browsed) }
             }
         }
-        .id("\(model.tab.rawValue)\(model.labelFilter ?? "")")
+        .id("\(model.tab.rawValue)\(model.labelFilter ?? "")\(model.sort.stored)")
     }
 
     private var empty: some View {
