@@ -33,11 +33,11 @@ enum ImageLoader {
     /// Larger pictures are reduced to this: the graphics card takes no wider ones.
     static let largest = 16384
 
-    // NSCache and OperationQueue may be used from any thread.
+    // NSCache may be used from any thread.
     nonisolated(unsafe) private static let pictures = cache(megabytes: 500)
     nonisolated(unsafe) private static let thumbnails = cache(megabytes: 160)
-    nonisolated(unsafe) private static let thumbnailQueue = queue(6, .userInitiated)
-    nonisolated(unsafe) private static let preloadQueue = queue(2, .utility)
+    private static let thumbnailQueue = queue(6, .userInitiated)
+    private static let preloadQueue = queue(2, .utility)
 
     static func cached(_ path: String, maxPixel: Int, turns: Int = 0) -> Picture? {
         pictures.object(forKey: key(path, maxPixel, turns))
