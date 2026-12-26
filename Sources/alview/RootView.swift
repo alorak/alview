@@ -14,6 +14,7 @@ struct RootView: View {
             }
         }
         .ignoresSafeArea()
+        .onChange(of: model.library.entries.count, initial: true) { model.refreshMarked() }
         .sheet(isPresented: $model.isAboutOpen) { AboutView { model.isAboutOpen = false } }
         .dropDestination(for: URL.self) { urls, _ in
             model.open(urls)

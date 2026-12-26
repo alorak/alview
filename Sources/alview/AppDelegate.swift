@@ -52,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     func applicationDidBecomeActive(_ notification: Notification) {
         model.refreshFolder()
+        model.refreshMarked()
         model.followMovedFiles()
     }
 

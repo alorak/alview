@@ -21,6 +21,7 @@
 - Kenar çubuğunda aynı klasördeki bütün görsellerin önizlemesi
 - Farklı klasörlerdeki görselleri bir araya getiren **yıldız** ve **renkli etiketler**
 - Etiket klasör gibi açılır: bütün görselleri yan yana görünür, birine girince ok tuşları o etiketin içinde kalır
+- Izgarayı ada, tarihe ya da dosya boyutuna göre sırala; ok tuşları da aynı sırayı izler
 - Sağ tık menüsü: yeniden adlandır, çöpe taşı, kopyala, yolu kopyala, yıldızla, etiketle
 - Sistemine uyan açık ve koyu tema, Türkçe ve İngilizce
 

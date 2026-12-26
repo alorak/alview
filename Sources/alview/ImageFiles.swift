@@ -17,11 +17,9 @@ enum ImageFiles {
     static func list(folder: String) throws -> [String] {
         try FileManager.default.contentsOfDirectory(atPath: folder)
             .filter { !$0.hasPrefix(".") && isImage($0) }
-            .sorted(by: isBefore)
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             .map { (folder as NSString).appendingPathComponent($0) }
     }
-
-    static func isBefore(_ a: String, _ b: String) -> Bool { a.localizedStandardCompare(b) == .orderedAscending }
 
     enum RenameError: Error { case invalidName, nameTaken }
 

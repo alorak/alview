@@ -1,0 +1,81 @@
+import Foundation
+
+/// The order of a list, in the grid, in the sidebar and for the arrow keys.
+struct ListSort: Equatable {
+    enum Key: String, CaseIterable {
+        case added, name, date, size
+
+        var title: String {
+            switch self {
+            case .added: L("Eklenme", "Date added")
+            case .name: L("Ad", "Name")
+            case .date: L("Tarih", "Date")
+            case .size: L("Boyut", "Size")
+            }
+        }
+
+        /// The names of the two directions: ascending, descending.
+        var directions: (String, String) {
+            switch self {
+            case .added, .date: (L("Eskiden yeniye", "Oldest first"), L("Yeniden eskiye", "Newest first"))
+            case .name: (L("A'dan Z'ye", "A to Z"), L("Z'den A'ya", "Z to A"))
+            case .size: (L("Küçükten büyüğe", "Smallest first"), L("Büyükten küçüğe", "Largest first"))
+            }
+        }
+    }
+
+    struct FileInfo: Equatable {
+        /// When the file was last changed; copies of photos usually keep it.
+        var date: Date
+        var size: Int
+    }
+
+    var key: Key
+    var ascending: Bool
+
+    /// Names start at A; dates and sizes with the newest and the largest.
+    init(_ key: Key, ascending: Bool? = nil) {
+        self.key = key
+        self.ascending = ascending ?? (key == .name)
+    }
+
+    /// "date-down", as kept in the settings.
+    init?(stored: String?) {
+        guard let parts = stored?.split(separator: "-"), parts.count == 2, let key = Key(rawValue: String(parts[0])) else { return nil }
+        self.init(key, ascending: parts[1] == "up")
+    }
+
+    var stored: String { "\(key.rawValue)-\(ascending ? "up" : "down")" }
+
+    /// `paths` come with the newest addition first. Equal files go by name, unknown ones to the end.
+    func apply(to paths: [String], info: [String: FileInfo]) -> [String] {
+        func byName(_ a: String, _ b: String) -> Bool {
+            let order = a.fileName.localizedStandardCompare(b.fileName)
+            return order == .orderedSame ? a < b : order == .orderedAscending
+        }
+        func by<Value: Comparable>(_ value: (FileInfo) -> Value) -> [String] {
+            paths.sorted { a, b in
+                guard let left = info[a].map(value), let right = info[b].map(value) else {
+                    return info[a] == nil && info[b] == nil ? byName(a, b) : info[a] != nil
+                }
+                return left == right ? byName(a, b) : ascending ? left < right : left > right
+            }
+        }
+        switch key {
+        case .added: return ascending ? paths.reversed() : paths
+        case .name: return paths.sorted { ascending ? byName($0, $1) : byName($1, $0) }
+        case .date: return by(\.date)
+        case .size: return by(\.size)
+        }
+    }
+
+    static func info(of paths: [String]) -> [String: FileInfo] {
+        var result: [String: FileInfo] = [:]
+        for path in paths {
+            guard let values = try? FileManager.default.attributesOfItem(atPath: path),
+                  let date = values[.modificationDate] as? Date, let size = values[.size] as? Int else { continue }
+            result[path] = FileInfo(date: date, size: size)
+        }
+        return result
+    }
+}

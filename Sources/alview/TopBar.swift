@@ -26,7 +26,7 @@ struct TopBar: View {
                 }
             }
             Spacer(minLength: 5)
-            if !model.isBrowsing, let current = model.current { tools(current) }
+            if model.isBrowsing { sortMenu } else if let current = model.current { tools(current) }
             IconButton(symbol: "sidebar.left", isOn: model.showsSidebar, isBoxed: true,
                        help: L("Kenar çubuğu (B)", "Sidebar (B)")) { model.showsSidebar.toggle() }
         }
@@ -81,6 +81,33 @@ struct TopBar: View {
         .fixedSize(horizontal: true, vertical: false)
         .allowsHitTesting(!model.isBrowsing)
         .help(model.isBrowsing ? "" : L("Bütün görselleri göster (Esc)", "Show all pictures (Esc)"))
+    }
+
+    private var sortMenu: some View {
+        let sort = model.sort, directions = sort.key.directions
+        return Menu {
+            Picker(L("Sırala", "Sort by"), selection: Binding { sort.key } set: { model.sort = ListSort($0) }) {
+                ForEach(model.sortKeys, id: \.self) { Text($0.title) }
+            }
+            .pickerStyle(.inline)
+            Picker(L("Yön", "Order"), selection: Binding { sort.ascending } set: { model.sort = ListSort(sort.key, ascending: $0) }) {
+                Text(directions.0).tag(true)
+                Text(directions.1).tag(false)
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: sort.ascending ? "arrow.up" : "arrow.down").font(.system(size: 11, weight: .semibold))
+                Text(sort.key.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).opacity(0.7)
+            }
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(BarButtonStyle(isOn: false, isBoxed: true, width: 122))
+        .fixedSize()
+        .help(L("Sırala: \(sort.key.title), \(sort.ascending ? directions.0 : directions.1)",
+                "Sort: \(sort.key.title), \(sort.ascending ? directions.0 : directions.1)"))
     }
 
     @ViewBuilder private func tools(_ current: String) -> some View {

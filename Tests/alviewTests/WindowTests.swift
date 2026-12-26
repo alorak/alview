@@ -20,6 +20,7 @@ final class WindowTests: XCTestCase {
         }
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.accessory)
+        for key in ["sort.folder", "sort.marked"] { UserDefaults.standard.removeObject(forKey: key) }
         delegate = AppDelegate(library: Library(file: folder.appending(path: "library.json")))
         delegate.applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
         model.showsSidebar = true
@@ -286,6 +287,66 @@ final class WindowTests: XCTestCase {
         model.openTab(.folder)
         XCTAssertFalse(model.isBrowsing)
         XCTAssertEqual(model.current, pictures[1])
+    }
+
+    func testSortingSetsTheOrderOfTheKeys() async throws {
+        // Larger pictures are larger files; the dates run the other way round.
+        let paths = try ["b", "c", "a"].enumerated().map { try picture("Tatil/\($1).png", 200, 200 * ($0 + 1)) }
+        for (index, path) in paths.enumerated() {
+            let file = try FileHandle(forWritingTo: URL(fileURLWithPath: path))
+            try file.seekToEnd()
+            try file.write(contentsOf: Data(count: 100_000 * (index + 1)))
+            try file.close()
+            try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1e9 - Double(index) * 1e6)], ofItemAtPath: path)
+        }
+        let (b, c, a) = (paths[0], paths[1], paths[2])
+        model.open([URL(fileURLWithPath: b)])
+        try await until { self.model.folderItems == [a, b, c] }
+        model.browse()
+        model.sort = ListSort(.size)
+        XCTAssertEqual(model.items, [a, c, b])
+        try await snapshot("12-sort")
+        model.sort = ListSort(.date)
+        XCTAssertEqual(model.items, [b, c, a])
+        model.select(b)
+        key(.rightArrow)
+        XCTAssertEqual(model.current, c)
+        model.refreshFolder()
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(model.items, [b, c, a], "kept when the folder is read again")
+
+        // Labels keep an order of their own.
+        let red = model.library.addLabel(name: "R", color: .red)
+        for path in [a, b, c] { model.library.toggle(red.id, path) }
+        model.openLabel(red.id)
+        XCTAssertEqual(model.items, [c, b, a], "newest label first")
+        model.sort = ListSort(.size, ascending: true)
+        try await until { self.model.items == [b, c, a] }
+        model.openTab(.folder)
+        XCTAssertEqual(model.sort, ListSort(.date))
+    }
+
+    func testSortMenuOpensWithAClick() async throws {
+        let one = try picture("Tatil/1.jpg", 60, 40)
+        model.open([URL(fileURLWithPath: one)])
+        model.browse()
+        try await Task.sleep(for: .milliseconds(400))
+        var titles: [String] = []
+        let observer = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
+            guard let menu = note.object as? NSMenu else { return }
+            titles = menu.items.map(\.title)
+            // An open menu runs its own loop, and can only be closed from inside it.
+            let close = Timer(timeInterval: 0.05, repeats: false) { _ in menu.cancelTrackingWithoutAnimation() }
+            RunLoop.main.add(close, forMode: .eventTracking)
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        // Left of the sidebar button.
+        click(window.frame.width - 14 - 34 - 10 - 61, window.frame.height - 26)
+        try await until { !titles.isEmpty }
+        for title in [L("Ad", "Name"), L("Tarih", "Date"), L("Boyut", "Size"), L("A'dan Z'ye", "A to Z")] {
+            XCTAssertTrue(titles.contains(title), "\(titles)")
+        }
+        XCTAssertFalse(titles.contains(L("Eklenme", "Date added")), "folders have no such date")
     }
 
     func testScrolledPicturesStayBelowTheTopBar() async throws {

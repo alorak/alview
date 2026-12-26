@@ -29,6 +29,10 @@ final class AppModel {
     /// The picture marked with the keys while browsing.
     private(set) var browsed: String?
     @ObservationIgnored var browseColumns = 1
+    /// Folders and the lists of stars and labels each keep their own order.
+    private var folderSort = ListSort(stored: UserDefaults.standard.string(forKey: "sort.folder")) ?? ListSort(.name)
+    private var markedSort = ListSort(stored: UserDefaults.standard.string(forKey: "sort.marked")) ?? ListSort(.added)
+    private var info: [String: ListSort.FileInfo] = [:]
     var isFullScreen = false { didSet { canvas.isBare = isFullScreen } }
     var isLabelPickerOpen = false { didSet { if !isLabelPickerOpen { isNamingLabel = false } } }
     var isAboutOpen = false
@@ -58,13 +62,48 @@ final class AppModel {
     var items: [String] {
         switch tab {
         case .folder: folderItems
-        case .star: library.starred
-        case .label: library.labelled(labelFilter)
+        case .star: markedSort.apply(to: library.starred, info: info)
+        case .label: markedSort.apply(to: library.labelled(labelFilter), info: info)
         }
     }
 
     /// What the star, label and file commands act on.
     var subject: String? { isBrowsing ? browsed : current }
+
+    // MARK: Sorting
+
+    var sort: ListSort {
+        get { tab == .folder ? folderSort : markedSort }
+        set {
+            if tab == .folder {
+                folderSort = newValue
+                folderItems = newValue.apply(to: folderItems, info: info)
+            } else {
+                markedSort = newValue
+                refreshMarked()
+            }
+            UserDefaults.standard.set(newValue.stored, forKey: tab == .folder ? "sort.folder" : "sort.marked")
+            settle()
+        }
+    }
+
+    /// The orders that make sense for the open tab.
+    var sortKeys: [ListSort.Key] { ListSort.Key.allCases.filter { $0 != .added || tab != .folder } }
+
+    /// Reads the dates and sizes of the pictures with a star or a label.
+    func refreshMarked() {
+        let paths = Array(library.entries.keys)
+        Task {
+            let found = await Task.detached(priority: .userInitiated) { ListSort.info(of: paths) }.value
+            add(found)
+            settle()
+        }
+    }
+
+    private func add(_ found: [String: ListSort.FileInfo]) {
+        let all = info.merging(found) { $1 }
+        if all != info { info = all }
+    }
 
     // MARK: Browsing
 
@@ -116,7 +155,7 @@ final class AppModel {
         if isDirectory.boolValue {
             Task {
                 let found = await Self.list(path)
-                guard let first = found?.first else {
+                guard let found, let first = folderSort.apply(to: found.paths, info: found.info).first else {
                     return say(L("Bu klasörde görsel yok.", "There are no pictures in this folder."))
                 }
                 tab = .folder
@@ -163,7 +202,8 @@ final class AppModel {
             let found = await Self.list(folder)
             guard folder == self.folder else { return }
             isFolderBlocked = found == nil
-            let items = found ?? current.map { [$0] } ?? []
+            if let found { add(found.info) }
+            let items = folderSort.apply(to: found?.paths ?? current.map { [$0] } ?? [], info: info)
             if items != folderItems { folderItems = items }
             settle()
         }
@@ -176,8 +216,10 @@ final class AppModel {
         }
     }
 
-    private static func list(_ folder: String) async -> [String]? {
-        await Task.detached(priority: .userInitiated) { try? ImageFiles.list(folder: folder) }.value
+    private static func list(_ folder: String) async -> (paths: [String], info: [String: ListSort.FileInfo])? {
+        await Task.detached(priority: .userInitiated) {
+            (try? ImageFiles.list(folder: folder)).map { ($0, ListSort.info(of: $0)) }
+        }.value
     }
 
     // MARK: Moving
@@ -271,9 +313,10 @@ final class AppModel {
             let new = try ImageFiles.rename(path, to: name)
             guard new != path else { return }
             library.rename(path, to: new)
+            info[new] = info.removeValue(forKey: path)
             if let index = folderItems.firstIndex(of: path) {
                 folderItems[index] = new
-                folderItems.sort { ImageFiles.isBefore($0.fileName, $1.fileName) }
+                folderItems = folderSort.apply(to: folderItems, info: info)
             }
             if browsed == path { browsed = new }
             if current == path { load(new) }
