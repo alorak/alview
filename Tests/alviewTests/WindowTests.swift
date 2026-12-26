@@ -26,7 +26,7 @@ final class WindowTests: XCTestCase {
         model.showsSidebar = true
         window.setFrameAutosaveName("")
         window.orderFront(nil)
-        // After showing it, so that a small screen does not shrink it.
+        // After showing it, so that a small screen does not make it narrower. It can still be lower.
         window.setContentSize(NSSize(width: 1180, height: 780))
     }
 
@@ -79,6 +79,7 @@ final class WindowTests: XCTestCase {
     }
 
     func testTopBarButtonsTakeClicks() async throws {
+        letClicksThroughTheToolbar()
         let one = try picture("Tatil/1.jpg", 1200, 800), two = try picture("Tatil/2.jpg", 1200, 800)
         model.open([URL(fileURLWithPath: one)])
         try await until { self.model.folderItems == [one, two] }
@@ -293,7 +294,7 @@ final class WindowTests: XCTestCase {
         try await until { self.model.folderItems == [one, two] && self.model.zoomPercent < 100 }
         try await Task.sleep(for: .milliseconds(300))
         // The big picture, then the first thumbnail.
-        for point in [NSPoint(x: 700, y: 360), NSPoint(x: 104, y: 580)] {
+        for point in [NSPoint(x: 700, y: 360), NSPoint(x: 104, y: window.frame.height - 200)] {
             NSApp.postEvent(NSEvent.mouseEvent(with: .rightMouseDown, location: point, modifierFlags: [],
                                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                                                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!, atStart: true)
@@ -551,6 +552,7 @@ final class WindowTests: XCTestCase {
     }
 
     func testSortMenuOpensWithAClick() async throws {
+        letClicksThroughTheToolbar()
         let one = try picture("Tatil/1.jpg", 60, 40)
         model.open([URL(fileURLWithPath: one)])
         model.browse()
@@ -692,6 +694,13 @@ final class WindowTests: XCTestCase {
     private func mouse(_ kind: NSEvent.EventType, _ point: NSPoint) {
         window.sendEvent(NSEvent.mouseEvent(with: kind, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                             windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!)
+    }
+
+    /// On macOS 15 the empty toolbar over our bar passes clicks on only in the key window, which
+    /// the window of a test never is. In the app the first click makes it the key window.
+    /// macOS 27 always passes them on, so there the toolbar stays.
+    private func letClicksThroughTheToolbar() {
+        if #unavailable(macOS 27) { window.toolbar = nil }
     }
 
     private func click(_ x: CGFloat, _ y: CGFloat) {
