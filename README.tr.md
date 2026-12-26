@@ -38,7 +38,7 @@
 | Yıldızla | <kbd>S</kbd> |
 | Etiketler | <kbd>L</kbd>; ilk dokuzu için <kbd>1</kbd>–<kbd>9</kbd> |
 | Yeniden adlandır | <kbd>R</kbd> |
-| Çöpe taşı | <kbd>⌫</kbd> |
+| Çöpe taşı | <kbd>⌘⌫</kbd> |
 | Yeniden adlandırmayı ya da çöpe taşımayı geri al | <kbd>⌘Z</kbd> |
 | Kopyala / yolu kopyala | <kbd>⌘C</kbd> / <kbd>⌥⌘C</kbd> |
 | Yakınlaştır | <kbd>⌘+</kbd> / <kbd>⌘-</kbd>, iki parmak ya da çift tık |

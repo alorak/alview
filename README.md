@@ -38,7 +38,7 @@
 | Star | <kbd>S</kbd> |
 | Labels | <kbd>L</kbd>, or <kbd>1</kbd>–<kbd>9</kbd> for the first nine |
 | Rename | <kbd>R</kbd> |
-| Move to Trash | <kbd>⌫</kbd> |
+| Move to Trash | <kbd>⌘⌫</kbd> |
 | Undo renaming or moving to Trash | <kbd>⌘Z</kbd> |
 | Copy / copy path | <kbd>⌘C</kbd> / <kbd>⌥⌘C</kbd> |
 | Zoom | <kbd>⌘+</kbd> / <kbd>⌘-</kbd>, pinch or double-click |

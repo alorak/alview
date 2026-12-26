@@ -43,7 +43,7 @@ final class PictureMenu: NSMenu, NSMenuDelegate {
         items = [
             Item(String(localized: "Rename…"), key: "r") { model.askForName(path) },
             .separator(),
-            Item(String(localized: "Move to Trash"), key: "\u{8}") { model.trash(path) },
+            Item(String(localized: "Move to Trash"), key: "\u{8}", .command) { model.trash(path) },
             .separator(),
             Item(String(localized: "Copy"), key: "c", .command) { model.copy(path) },
             Item(String(localized: "Copy Path")) { model.copyPath(path) },

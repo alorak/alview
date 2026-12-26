@@ -508,6 +508,8 @@ final class WindowTests: XCTestCase {
         XCTAssertEqual(model.current?.fileName, "0.jpg")
         try await Task.sleep(for: .milliseconds(50))
         key(.delete)
+        XCTAssertEqual(model.folderItems.count, 3, "the delete key alone does not move a picture to the Trash")
+        XCTAssertTrue(command("\u{7f}", code: 51), "⌘⌫ does")
         XCTAssertTrue(model.isBrowsing)
         XCTAssertEqual(model.browsed, pictures[1])
         XCTAssertNil(model.current)
@@ -563,6 +565,16 @@ final class WindowTests: XCTestCase {
     }
 
     private func key(_ key: NSEvent.SpecialKey) { type(String(key.unicodeScalar)) }
+
+    /// A key with ⌘, as the menu bar takes it.
+    private func command(_ text: String, code: UInt16 = 0, shift: Bool = false) -> Bool {
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: shift ? [.command, .shift] : .command, timestamp: 0,
+                                     windowNumber: window.windowNumber, context: nil, characters: text,
+                                     charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!
+        // The actions of the menu bar reach the delegate through the application.
+        NSApp.delegate = delegate
+        return NSApp.mainMenu!.performKeyEquivalent(with: event)
+    }
 
     private func type(_ text: String, code: UInt16 = 0) {
         NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,

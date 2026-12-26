@@ -129,3 +129,4 @@
 "alview only opens pictures." = "alview yalnızca görselleri açar.";
 "macOS does not let alview see the pictures here. Find alview in System Settings and turn this folder on." = "macOS, alview'un buradaki görselleri görmesine izin vermiyor. Sistem Ayarları'nda alview'u bulup bu klasörü aç.";
 "menu.starred" = "Yıldızlı";
+"Press ⌘⌫ to move it to the Trash" = "Çöpe taşımak için ⌘⌫'a bas";

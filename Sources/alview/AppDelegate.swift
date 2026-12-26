@@ -95,7 +95,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case .rightArrow, .downArrow, .pageDown: model.step(1); return true
         case .home: model.goToEnd(first: true); return true
         case .end: model.goToEnd(first: false); return true
-        case .delete, .backspace: if !event.isARepeat { trash() }; return true
+        // Like in Finder, the key alone does nothing: a picture is not lost by accident.
+        case .delete, .backspace:
+            if model.subject != nil, !event.isARepeat { model.say(String(localized: "Press ⌘⌫ to move it to the Trash")) }
+            return true
         default: break
         }
         if event.keyCode == 53 {
