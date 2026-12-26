@@ -288,6 +288,22 @@ final class WindowTests: XCTestCase {
         XCTAssertEqual(model.current, pictures[1])
     }
 
+    func testScrolledPicturesStayBelowTheTopBar() async throws {
+        for index in 1...60 { _ = try picture("Tatil/\(index).jpg", 60, 80) }
+        model.open([folder.appending(path: "Tatil/1.jpg")])
+        try await until { self.model.folderItems.count == 60 }
+        model.browse()
+        try await Task.sleep(for: .milliseconds(400))
+        let before = try topBar()
+        // Not to the very end, where a row could happen to stop below the bar.
+        for step in [30, 41, 60] {
+            while model.browsed?.fileName != "\(step).jpg" { key(.rightArrow) }
+            try await Task.sleep(for: .milliseconds(400))
+            XCTAssertEqual(try topBar(), before, "picture \(step)")
+        }
+        try await snapshot("11-scrolled")
+    }
+
     func testFilesCanBeChangedWhileBrowsing() async throws {
         let pictures = try (1...3).map { try picture("Tatil/\($0).jpg", 60, 40) }
         model.open([URL(fileURLWithPath: pictures[0])])
@@ -386,6 +402,15 @@ final class WindowTests: XCTestCase {
         }
         XCTAssertTrue(CGImageDestinationFinalize(file))
         return url.path
+    }
+
+    /// The pixels of the top bar.
+    private func topBar() throws -> Data {
+        let view = try XCTUnwrap(window.contentView)
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let rows = 50 * bitmap.pixelsHigh / Int(view.bounds.height)
+        return Data(bytes: try XCTUnwrap(bitmap.bitmapData), count: rows * bitmap.bytesPerRow)
     }
 
     private func snapshot(_ name: String, of other: NSWindow? = nil) async throws {

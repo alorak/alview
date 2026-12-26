@@ -17,6 +17,7 @@ struct BrowseView: View {
             .onChange(of: columns, initial: true) { model.browseColumns = columns }
         }
         .background(Color(nsColor: Theme.canvas), ignoresSafeAreaEdges: [])
+        .clipped()
         .contentShape(.rect)
     }
 

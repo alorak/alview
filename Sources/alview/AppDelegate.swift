@@ -29,6 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         placeWindowButtons()
         let content = NSHostingView(rootView: RootView(model: model))
         content.sizingOptions = []
+        // Our own bar fills the title bar. Otherwise lists would scroll on underneath it.
+        content.safeAreaRegions = []
         window.contentView = content
         window.center()
         window.setFrameAutosaveName("main")
