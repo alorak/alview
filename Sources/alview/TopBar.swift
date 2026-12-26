@@ -21,11 +21,7 @@ struct TopBar: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(current)
-                HStack(spacing: 4) {
-                    ForEach(model.library.labels(of: current)) { label in
-                        Circle().fill(label.tint).frame(width: 9, height: 9).help(label.name)
-                    }
-                }
+                LabelNames(labels: model.library.labels(of: current))
             }
             Spacer(minLength: 5)
             if model.isBrowsing { if !model.isListBlocked { sortMenu } } else if let current = model.current { tools(current) }
@@ -157,6 +153,27 @@ struct TopBar: View {
             .buttonStyle(BarButtonStyle(isOn: !model.fits, isBoxed: true, width: 74))
             .help(model.fits ? String(localized: "Actual size (⌘1)") : String(localized: "Fit to window (⌘0)"))
         }
+    }
+}
+
+/// The labels of the open picture, with their names: colours alone are hard to tell apart.
+private struct LabelNames: View {
+    let labels: [ImageLabel]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(labels.prefix(3)) { label in
+                HStack(spacing: 4) {
+                    Circle().fill(label.tint).frame(width: 8, height: 8)
+                    Text(label.name).lineLimit(1)
+                }
+            }
+            if labels.count > 3 { Text(verbatim: "+\(labels.count - 3)") }
+        }
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(Theme.muted)
+        .help(labels.map(\.name).joined(separator: ", "))
+        .accessibilityElement(children: .combine)
     }
 }
 

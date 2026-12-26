@@ -268,8 +268,8 @@ struct Thumbnail: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .help(path)
-        .accessibilityLabel(path.fileName)
+        .help(([path] + labels.map(\.name)).joined(separator: "\n"))
+        .accessibilityLabel(Self.description(of: path, isStarred: model.library.isStarred(path), labels: labels))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .overlay { RightClickArea(model: model, path: path) }
         .task(id: path) {
@@ -301,6 +301,17 @@ struct Thumbnail: View {
                 }
                 .overlay(alignment: .topTrailing) { if model.library.isStarred(path) { star } }
         }
+    }
+
+    /// What VoiceOver says: the name, the star and the names of the labels.
+    static func description(of path: String, isStarred: Bool, labels: [ImageLabel]) -> String {
+        var parts = [path.fileName]
+        if isStarred { parts.append(String(localized: "menu.starred", defaultValue: "Starred")) }
+        if !labels.isEmpty {
+            let names = labels.map(\.name).formatted(.list(type: .and))
+            parts.append(String(localized: "Labels: \(names)"))
+        }
+        return parts.joined(separator: ", ")
     }
 
     private var star: some View {

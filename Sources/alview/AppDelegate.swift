@@ -87,6 +87,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func handle(_ event: NSEvent) -> Bool {
         guard event.window === window, !(window.firstResponder is NSText),
               event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+        // With Full Keyboard Access, Space and Return press the button that has the focus.
+        let isControlFocused = NSApp.isFullKeyboardAccessEnabled
+            && !(window.firstResponder is CanvasView) && window.firstResponder !== window
+        if isControlFocused, [" ", "\r", "\u{3}"].contains(event.charactersIgnoringModifiers) { return false }
         switch event.specialKey {
         case .leftArrow where model.isBrowsing: model.moveInList(columns: -1); return true
         case .rightArrow where model.isBrowsing: model.moveInList(columns: 1); return true

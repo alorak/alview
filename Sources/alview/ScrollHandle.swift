@@ -110,6 +110,32 @@ final class ScrollHandle: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { knob == nil ? nil : super.hitTest(point) }
 
+    // MARK: Accessibility
+
+    override func isAccessibilityElement() -> Bool { knob != nil }
+    override func accessibilityRole() -> NSAccessibility.Role? { .scrollBar }
+    override func accessibilityOrientation() -> NSAccessibilityOrientation { .vertical }
+    override func accessibilityLabel() -> String? { String(localized: "Scroll bar") }
+
+    override func accessibilityValue() -> Any? {
+        guard let scroll, range > 0 else { return NSNumber(value: 0) }
+        return NSNumber(value: Double(min(1, max(0, scroll.contentView.bounds.minY / range))))
+    }
+
+    override func accessibilityPerformIncrement() -> Bool { page(1) }
+    override func accessibilityPerformDecrement() -> Bool { page(-1) }
+
+    /// One screen down (1) or up (-1).
+    private func page(_ direction: CGFloat) -> Bool {
+        guard let scroll, range > 0 else { return false }
+        let clip = scroll.contentView
+        let y = min(range, max(0, clip.bounds.minY + direction * clip.bounds.height * 0.9))
+        clip.scroll(to: NSPoint(x: clip.bounds.minX, y: y))
+        scroll.reflectScrolledClipView(clip)
+        needsDisplay = true
+        return true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let knob else { return }
         let isLit = isHovered || grip != nil
