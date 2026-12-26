@@ -1,0 +1,405 @@
+import AppKit
+import ImageIO
+import UniformTypeIdentifiers
+import XCTest
+@testable import alview
+
+/// Drives the real window with keys and clicks. With ALVIEW_SNAPSHOTS=<folder>
+/// it also saves what the window looks like at each step.
+@MainActor
+final class WindowTests: XCTestCase {
+    private var folder: URL!
+    private var delegate: AppDelegate!
+    private var model: AppModel { delegate.model }
+    private var window: NSWindow { delegate.window }
+
+    override func setUp() async throws {
+        folder = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: UUID().uuidString)
+        for name in ["Tatil", "Notlar"] {
+            try FileManager.default.createDirectory(at: folder.appending(path: name), withIntermediateDirectories: true)
+        }
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.accessory)
+        delegate = AppDelegate(library: Library(file: folder.appending(path: "library.json")))
+        delegate.applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
+        model.showsSidebar = true
+        window.setFrameAutosaveName("")
+        window.setContentSize(NSSize(width: 1180, height: 780))
+        window.orderFront(nil)
+    }
+
+    override func tearDown() async throws {
+        window.orderOut(nil)
+        try FileManager.default.removeItem(at: folder)
+    }
+
+    func testWalkStarAndLabel() async throws {
+        let one = try picture("Tatil/1.jpg", 3000, 2000), two = try picture("Tatil/2.png", 300, 200)
+        let ten = try picture("Tatil/10.jpg", 5000, 7000), note = try picture("Notlar/a.gif", 640, 480)
+        try Data("x".utf8).write(to: folder.appending(path: "Tatil/film.mp4"))
+        try await snapshot("0-welcome")
+
+        delegate.application(NSApp, open: [URL(fileURLWithPath: two)])
+        try await until { self.model.folderItems == [one, two, ten] && self.model.zoomPercent == 100 }
+        key(.rightArrow)
+        XCTAssertEqual(model.current, ten)
+        key(.rightArrow)
+        XCTAssertEqual(model.current, ten, "stops at the end")
+        key(.leftArrow); key(.leftArrow)
+        XCTAssertEqual(model.current, one)
+        try await until { self.model.zoomPercent < 40 }
+
+        type("s")
+        XCTAssertEqual(model.library.starred, [one])
+        let red = model.library.addLabel(name: "Tatil", color: .red)
+        let green = model.library.addLabel(name: "Baskı", color: .green)
+        type("1"); type("2")
+        XCTAssertEqual(model.library.labels(of: one), [red, green])
+        try await snapshot("1-folder")
+
+        // The same label on a picture of another folder.
+        model.open([URL(fileURLWithPath: note)])
+        type("1")
+        model.tab = .label
+        model.labelFilter = red.id
+        XCTAssertEqual(model.items, [note, one])
+        key(.rightArrow)
+        XCTAssertEqual(model.current, one)
+        try await until { self.model.folderItems == [one, two, ten] }
+        try await snapshot("2-label")
+
+        model.tab = .star
+        XCTAssertEqual(model.items, [one])
+        type("s")
+        XCTAssertEqual(model.items, [])
+        try await snapshot("3-star-empty")
+    }
+
+    func testTopBarButtonsTakeClicks() async throws {
+        let one = try picture("Tatil/1.jpg", 1200, 800), two = try picture("Tatil/2.jpg", 1200, 800)
+        model.open([URL(fileURLWithPath: one)])
+        try await until { self.model.folderItems == [one, two] }
+        try await Task.sleep(for: .milliseconds(300))
+        // From the right: sidebar, zoom, label, star, separator, next.
+        let y = window.frame.height - 26, right = window.frame.width - 14
+        click(right - 17, y)
+        XCTAssertFalse(model.showsSidebar, "sidebar button")
+        click(right - 17, y)
+        XCTAssertTrue(model.showsSidebar)
+        click(right - 34 - 10 - 37, y)
+        try await until { !self.model.fits }
+        click(right - 34 - 10 - 74 - 6 - 34 - 6 - 17, y)
+        XCTAssertEqual(model.library.starred, [one], "star button")
+        click(right - 34 - 10 - 74 - 6 - 34 - 6 - 34 - 10 - 1 - 10 - 17, y)
+        XCTAssertEqual(model.current, two, "next button")
+        click(right - 34 - 10 - 74 - 6 - 17, y)
+        try await until { self.model.isLabelPickerOpen }
+        try await Task.sleep(for: .milliseconds(400))
+        try await snapshot("5-picker")
+        model.isLabelPickerOpen = false
+    }
+
+    func testZoomLoadsTheWholePicture() async throws {
+        let big = try picture("Tatil/big.jpg", 9000, 6000)
+        model.open([URL(fileURLWithPath: big)])
+        try await until { self.model.zoomPercent < 20 && self.model.current == big }
+        let shown = { (self.pageLayer?.contents as! CGImage?)?.width ?? 0 }
+        try await until { shown() > 0 }
+        XCTAssertLessThan(shown(), 5000)
+        model.canvas.actualSize()
+        XCTAssertEqual(model.zoomPercent, 100)
+        try await until { shown() == 9000 }
+        model.canvas.fit()
+        XCTAssertTrue(model.fits)
+    }
+
+    func testRightClickMenu() async throws {
+        let one = try picture("Tatil/1.jpg", 300, 200), two = try picture("Tatil/2.jpg", 300, 200), ten = try picture("Tatil/10.jpg", 300, 200)
+        model.pasteboard = NSPasteboard.withUniqueName()
+        defer { model.pasteboard.releaseGlobally() }
+        model.open([URL(fileURLWithPath: one)])
+        try await until { self.model.folderItems == [one, two, ten] }
+        let red = model.library.addLabel(name: "Tatil", color: .red)
+        func menu(_ path: String) -> NSMenu {
+            let menu = PictureMenu(model: model) { path }
+            menu.menuNeedsUpdate(menu)
+            return menu
+        }
+        func choose(_ title: String, in menu: NSMenu) throws {
+            let index = menu.indexOfItem(withTitle: title)
+            XCTAssertGreaterThanOrEqual(index, 0, title)
+            menu.performActionForItem(at: index)
+        }
+
+        try choose(L("Kopyala", "Copy"), in: menu(two))
+        XCTAssertEqual((model.pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])?.first?.path, two)
+        try choose(L("Yolu Kopyala", "Copy Path"), in: menu(two))
+        XCTAssertEqual(model.pasteboard.string(forType: .string), two)
+
+        try choose(L("Yıldızla", "Star"), in: menu(two))
+        XCTAssertEqual(menu(two).item(withTitle: L("Yıldızlı", "Starred"))?.state, .on)
+        try choose("Tatil", in: XCTUnwrap(menu(two).item(withTitle: L("Etiket Ekle", "Add Label"))?.submenu))
+        XCTAssertEqual(model.library.labels(of: two), [red])
+
+        // The star and the label follow a new name, and undo.
+        model.rename(two, to: "deniz")
+        let sea = two.folderPath + "/deniz.jpg"
+        XCTAssertEqual(model.folderItems, [one, ten, sea])
+        XCTAssertEqual(model.library.starred, [sea])
+        model.rename(sea, to: "1")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sea), "never writes over another file")
+        model.rename(sea, to: "../kaçak")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sea))
+        try await Task.sleep(for: .milliseconds(50)) // Undo groups end with the event.
+        model.rename(sea, to: "Deniz")
+        XCTAssertEqual(model.library.starred, [two.folderPath + "/Deniz.jpg"])
+        try await Task.sleep(for: .milliseconds(50))
+        model.undo.undo()
+        XCTAssertEqual(model.library.starred, [sea])
+
+        // To the Trash and back, with the star and the label.
+        model.select(sea)
+        try await Task.sleep(for: .milliseconds(50))
+        try choose(L("Çöpe Taşı", "Move to Trash"), in: menu(sea))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sea))
+        XCTAssertEqual(model.current, ten)
+        XCTAssertEqual(model.folderItems, [one, ten])
+        XCTAssertEqual(model.library.starred, [])
+        try await Task.sleep(for: .milliseconds(50))
+        model.undo.undo()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sea))
+        XCTAssertEqual(model.library.starred, [sea])
+        XCTAssertEqual(model.library.labels(of: sea), [red])
+        try await until { self.model.folderItems == [one, ten, sea] }
+    }
+
+    func testRightClickReachesTheMenu() async throws {
+        let one = try picture("Tatil/1.jpg", 1600, 1000), two = try picture("Tatil/2.jpg", 300, 200)
+        model.open([URL(fileURLWithPath: one)])
+        try await until { self.model.folderItems == [one, two] && self.model.zoomPercent < 100 }
+        try await Task.sleep(for: .milliseconds(300))
+        // The big picture, then the first thumbnail.
+        for point in [NSPoint(x: 700, y: 360), NSPoint(x: 104, y: 580)] {
+            NSApp.postEvent(NSEvent.mouseEvent(with: .rightMouseDown, location: point, modifierFlags: [],
+                                               timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                               context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!, atStart: true)
+            _ = NSApp.nextEvent(matching: .rightMouseDown, until: .now + 1, inMode: .default, dequeue: true)
+            let hit = try XCTUnwrap(window.contentView!.hitTest(point))
+            XCTAssertTrue(hit.menu is PictureMenu, "\(hit.className) at \(point)")
+        }
+    }
+
+    func testNoButtonIsFocusedAndScrollBarsAreThin() async throws {
+        for index in 1...30 { _ = try picture("Tatil/\(index).jpg", 60, 40) }
+        window.makeKeyAndOrderFront(nil)
+        model.open([folder.appending(path: "Tatil/20.jpg")])
+        try await until { self.model.folderItems.count == 30 }
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertTrue(window.firstResponder === model.canvas, "\(String(describing: window.firstResponder))")
+        func scrollers(_ view: NSView) -> [NSScrollView] {
+            (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap(scrollers)
+        }
+        let sidebar = scrollers(window.contentView!).filter { !$0.isDescendant(of: model.canvas) }
+        XCTAssertFalse(sidebar.isEmpty)
+        for scroll in sidebar {
+            XCTAssertEqual(scroll.scrollerStyle, .overlay)
+            XCTAssertEqual(scroll.contentView.frame.width, scroll.frame.width)
+        }
+        try await snapshot("6-many")
+    }
+
+    func testAboutOpensFromBothMenus() async throws {
+        let one = try picture("Tatil/1.jpg", 1200, 800)
+        model.open([URL(fileURLWithPath: one)])
+        let menu = try XCTUnwrap(NSApp.mainMenu)
+        let places = [(menu.items.first?.submenu, L("alview Hakkında", "About alview")), (menu.items.last?.submenu, L("Hakkında", "About"))]
+        for (submenu, title) in places {
+            let item = try XCTUnwrap(submenu?.item(withTitle: title))
+            XCTAssertTrue(delegate.validateMenuItem(item))
+            XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(item.action), to: delegate, from: item))
+            try await until { self.window.attachedSheet != nil }
+            XCTAssertFalse(delegate.validateMenuItem(item))
+            try await snapshot("7-about", of: window.attachedSheet)
+            model.isAboutOpen = false
+            try await until { self.window.attachedSheet == nil }
+        }
+    }
+
+    func testALabelOpensLikeAFolder() async throws {
+        let bill = try picture("Notlar/fatura.jpg", 1200, 800)
+        let pictures = try (1...7).map { try picture("Tatil/\($0).jpg", 600, 400 + $0 * 40) }
+        let green = model.library.addLabel(name: "elma", color: .green), empty = model.library.addLabel(name: "boş", color: .red)
+        for path in pictures.reversed() { model.library.toggle(green.id, path) } // Newest first: 1, 2, 3…
+        model.library.toggleStar(pictures[2])
+        model.open([URL(fileURLWithPath: bill)])
+        try await until { self.model.folderItems == [bill] }
+
+        // The second row of the label list is the first label.
+        model.tab = .label
+        try await Task.sleep(for: .milliseconds(300))
+        click(104, window.frame.height - 52 - 58 - 32 - 15)
+        XCTAssertEqual(model.labelFilter, green.id)
+        XCTAssertTrue(model.isBrowsing)
+        XCTAssertNil(model.browsed, "the bill does not have this label")
+        XCTAssertFalse(model.canStep(1))
+        try await snapshot("8-browse")
+
+        // A click on the second picture opens it, and the keys stay in the label.
+        try await Task.sleep(for: .milliseconds(200))
+        let width = (window.frame.width - 208 - 48 + 12) / CGFloat(model.browseColumns)
+        click(208 + 24 + width * 1.5 - 6, window.frame.height - 52 - 24 - 96)
+        XCTAssertFalse(model.isBrowsing)
+        XCTAssertEqual(model.current, pictures[1])
+        key(.rightArrow)
+        XCTAssertEqual(model.current, pictures[2])
+        XCTAssertEqual(model.items, pictures)
+        try await snapshot("9-inside")
+
+        // Escape leads back to the list, where the keys mark a picture.
+        type("\u{1b}", code: 53)
+        XCTAssertTrue(model.isBrowsing)
+        XCTAssertEqual(model.browsed, pictures[2])
+        XCTAssertEqual(model.browseColumns, 4)
+        key(.downArrow)
+        XCTAssertEqual(model.browsed, pictures[6])
+        key(.upArrow); key(.leftArrow)
+        XCTAssertEqual(model.browsed, pictures[1])
+        type("s")
+        XCTAssertEqual(model.library.starred, [pictures[1], pictures[2]])
+        type("1")
+        XCTAssertEqual(model.items.count, 6)
+        type("1")
+        key(.carriageReturn)
+        XCTAssertFalse(model.isBrowsing)
+        XCTAssertEqual(model.current, pictures[1])
+
+        model.openLabel(empty.id)
+        XCTAssertTrue(model.isBrowsing)
+        try await snapshot("10-empty")
+        type("s")
+        XCTAssertEqual(model.library.starred.count, 2, "nothing is marked, so nothing changes")
+        type("\u{1b}", code: 53)
+        XCTAssertFalse(model.isBrowsing)
+
+        model.openTab(.star)
+        XCTAssertTrue(model.isBrowsing)
+        model.openTab(.folder)
+        XCTAssertFalse(model.isBrowsing)
+        XCTAssertEqual(model.current, pictures[1])
+    }
+
+    func testFilesCanBeChangedWhileBrowsing() async throws {
+        let pictures = try (1...3).map { try picture("Tatil/\($0).jpg", 60, 40) }
+        model.open([URL(fileURLWithPath: pictures[0])])
+        try await until { self.model.folderItems == pictures }
+        model.browse()
+        model.rename(pictures[0], to: "0")
+        XCTAssertTrue(model.isBrowsing)
+        XCTAssertEqual(model.browsed?.fileName, "0.jpg")
+        XCTAssertEqual(model.current?.fileName, "0.jpg")
+        try await Task.sleep(for: .milliseconds(50))
+        key(.delete)
+        XCTAssertTrue(model.isBrowsing)
+        XCTAssertEqual(model.browsed, pictures[1])
+        XCTAssertNil(model.current)
+        try await Task.sleep(for: .milliseconds(50))
+        model.undo.undo()
+        XCTAssertTrue(model.isBrowsing)
+        try await until { self.model.folderItems.map(\.fileName) == ["0.jpg", "2.jpg", "3.jpg"] }
+    }
+
+    func testFullScreenShowsOnlyThePicture() async throws {
+        let one = try picture("Tatil/1.jpg", 3000, 2000)
+        model.open([URL(fileURLWithPath: one)])
+        try await until { self.model.zoomPercent < 40 }
+        delegate.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification))
+        try await until { self.model.canvas.frame.size == self.window.contentView!.frame.size }
+        let shown = { self.pageLayer!.delegate as! NSView }
+        try await until {
+            let frame = shown().convert(shown().bounds, to: self.model.canvas), canvas = self.model.canvas.bounds
+            return min(abs(frame.width - canvas.width), abs(frame.height - canvas.height)) < 1 && abs(frame.midY - canvas.midY) < 1
+        }
+        delegate.windowWillExitFullScreen(Notification(name: NSWindow.willExitFullScreenNotification))
+        try await until { self.model.canvas.frame.width < self.window.frame.width }
+    }
+
+    func testPlaysGIFsAndReportsBrokenFiles() async throws {
+        let gif = try picture("Tatil/a.gif", 300, 200, frames: 6), broken = folder.appending(path: "Tatil/b.png").path
+        try Data("broken".utf8).write(to: URL(fileURLWithPath: broken))
+        model.open([URL(fileURLWithPath: gif)])
+        var frames: [AnyObject] = []
+        try await until {
+            if let image = self.pageLayer?.contents as AnyObject?, image !== frames.last { frames.append(image) }
+            return frames.count >= 4
+        }
+        model.select(broken)
+        try await until { self.model.isUnreadable }
+        try await snapshot("4-broken")
+        model.select(gif)
+        try await until { !self.model.isUnreadable && self.pageLayer?.contents != nil }
+    }
+
+    // MARK: Helpers
+
+    private var pageLayer: CALayer? {
+        model.canvas.subviews.compactMap { $0 as? NSScrollView }.first?.documentView?.layer
+    }
+
+    private func until(_ condition: () -> Bool, line: UInt = #line) async throws {
+        for _ in 0..<250 {
+            if condition() { return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTFail("timed out", line: line)
+    }
+
+    private func key(_ key: NSEvent.SpecialKey) { type(String(key.unicodeScalar)) }
+
+    private func type(_ text: String, code: UInt16 = 0) {
+        NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                         windowNumber: window.windowNumber, context: nil, characters: text,
+                                         charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!)
+    }
+
+    private func click(_ x: CGFloat, _ y: CGFloat) {
+        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            let event = NSEvent.mouseEvent(with: kind, location: NSPoint(x: x, y: y), modifierFlags: [],
+                                           timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                           context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+            window.sendEvent(event)
+        }
+    }
+
+    private func picture(_ name: String, _ width: Int, _ height: Int, frames: Int = 1) throws -> String {
+        let url = folder.appending(path: name)
+        let type = try XCTUnwrap(UTType(filenameExtension: url.pathExtension))
+        let file = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, frames, nil))
+        for frame in 0..<frames {
+            let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+            context.setFillColor(CGColor(red: 0.35, green: 0.5, blue: 0.9, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            context.setFillColor(CGColor(red: 1, green: 0.75, blue: 0.3, alpha: 1))
+            context.fillEllipse(in: CGRect(x: width * frame / frames, y: height / 3, width: width / 3, height: width / 3))
+            let delay = [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.05]] as CFDictionary
+            CGImageDestinationAddImage(file, context.makeImage()!, frames > 1 ? delay : nil)
+        }
+        XCTAssertTrue(CGImageDestinationFinalize(file))
+        return url.path
+    }
+
+    private func snapshot(_ name: String, of other: NSWindow? = nil) async throws {
+        guard let target = ProcessInfo.processInfo.environment["ALVIEW_SNAPSHOTS"] else { return }
+        try await Task.sleep(for: .milliseconds(500))
+        for style in [NSAppearance.Name.aqua, .darkAqua] {
+            window.appearance = NSAppearance(named: style)
+            other?.appearance = window.appearance
+            try await Task.sleep(for: .milliseconds(200))
+            let view = (other ?? window).contentView!.superview!
+            let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let file = URL(fileURLWithPath: target).appending(path: "\(name)\(style == .aqua ? "" : "-dark").png")
+            try bitmap.representation(using: .png, properties: [:])!.write(to: file)
+        }
+    }
+}
