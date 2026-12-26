@@ -316,11 +316,12 @@ struct Thumbnail: View {
     }
 
     private var star: some View {
+        // The yellow of the star button in the top bar, with a dark star that stands out on it.
         Image(systemName: "star.fill")
             .font(.system(size: 9.5, weight: .bold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(nsColor: NSColor(hex: 0x3d2a00)))
             .frame(width: 19, height: 19)
-            .background(Theme.accent, in: .rect(cornerRadius: 6))
+            .background(Theme.star, in: .rect(cornerRadius: 6))
             .padding(4)
     }
 }
