@@ -30,6 +30,8 @@ final class CanvasView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
+        // Without this macOS lets a view draw beyond its own place, here over the top bar and the sidebar.
+        clipsToBounds = true
         page.wantsLayer = true
         page.layerContentsRedrawPolicy = .never
         page.layer?.contentsGravity = .resize

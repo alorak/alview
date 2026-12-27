@@ -78,6 +78,31 @@ final class WindowTests: XCTestCase {
         try await snapshot("3-star-empty")
     }
 
+    /// The canvas once painted its background over the top bar and the sidebar.
+    func testTheCanvasStaysInItsPlace() async throws {
+        let one = try picture("Tatil/1.jpg", 1200, 800)
+        model.open([URL(fileURLWithPath: one)])
+        try await until { self.model.folderItems == [one] && self.pageLayer?.contents != nil }
+        let view = try XCTUnwrap(window.contentView)
+        for style in [NSAppearance.Name.aqua, .darkAqua] {
+            window.appearance = NSAppearance(named: style)
+            try await Task.sleep(for: .milliseconds(300))
+            let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
+            // Empty places, counted from the top left corner.
+            func color(_ x: CGFloat, _ y: CGFloat) throws -> [CGFloat] {
+                let color = try XCTUnwrap(bitmap.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB))
+                return [color.redComponent, color.greenComponent, color.blueComponent]
+            }
+            let canvas = try color(212, view.bounds.height - 4)
+            for (name, bar) in [("top bar", try color(view.bounds.width / 2, 6)), ("sidebar", try color(4, view.bounds.height - 40))] {
+                let difference = zip(bar, canvas).map { abs($0 - $1) }.max()!
+                XCTAssertGreaterThan(difference, 0.03, "\(name), \(style.rawValue): \(bar) is the canvas")
+            }
+        }
+    }
+
     func testTopBarButtonsTakeClicks() async throws {
         letClicksThroughTheToolbar()
         let one = try picture("Tatil/1.jpg", 1200, 800), two = try picture("Tatil/2.jpg", 1200, 800)
