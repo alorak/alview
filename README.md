@@ -31,6 +31,12 @@
   <img src="docs/images/label-en.png" width="860" alt="All pictures with the label Holiday, side by side">
 </p>
 
+## Installation
+
+Download the `.dmg` from the [latest release](https://github.com/alorak/alview/releases/latest), open it and drag alview to Applications. Needs macOS 14 or later and Apple Silicon.
+
+The app is not notarized. If macOS blocks the first launch: **System Settings → Privacy & Security → Open Anyway**.
+
 ## Keys
 
 | Action | Key |
@@ -68,8 +74,6 @@ Needs macOS 14 or later, Apple Silicon and Xcode.
 ./scripts/build.sh --dmg    # also a .dmg
 swift test
 ```
-
-The app is not notarized. If macOS blocks a downloaded copy: **System Settings → Privacy & Security → Open Anyway**.
 
 ## License
 

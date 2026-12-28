@@ -31,6 +31,12 @@
   <img src="docs/images/label-tr.png" width="860" alt="Tatil etiketli bütün görseller yan yana">
 </p>
 
+## Kurulum
+
+`.dmg` dosyasını [son sürümden](https://github.com/alorak/alview/releases/latest) indir, aç ve alview simgesini Uygulamalar'a sürükle. macOS 14 veya üstü ve Apple Silicon gerekir.
+
+Uygulama Apple onaylı değildir. macOS ilk açılışı engellerse: **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**.
+
 ## Tuşlar
 
 | İşlem | Tuş |
@@ -68,8 +74,6 @@ macOS 14 veya üstü, Apple Silicon ve Xcode gerekir.
 ./scripts/build.sh --dmg    # ayrıca .dmg
 swift test
 ```
-
-Uygulama Apple onaylı değildir. macOS indirilen kopyayı engellerse: **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**.
 
 ## Lisans
 
