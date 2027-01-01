@@ -180,12 +180,77 @@ final class WindowTests: XCTestCase {
         XCTAssertEqual(model.current?.fileName, "deniz.jpg")
     }
 
+    func testSelectsSeveralPicturesAndActsOnAllOfThem() async throws {
+        let pictures = try (1...4).map { try picture("Tatil/\($0).jpg", 60, 40) }
+        model.open([URL(fileURLWithPath: pictures[0])])
+        try await until { self.model.folderItems == pictures }
+        model.browse()
+        model.toggleSelection(pictures[1])
+        model.toggleSelection(pictures[3])
+        XCTAssertEqual(model.subjects, [pictures[0], pictures[1], pictures[3]], "the marked picture joins the selection")
+        model.toggleSelection(pictures[0])
+        XCTAssertEqual(model.subjects, [pictures[1], pictures[3]])
+        try await snapshot("22-selection")
+        type("s")
+        XCTAssertEqual(Set(model.library.starred), [pictures[1], pictures[3]])
+        type("s")
+        XCTAssertEqual(model.library.starred, [], "all had a star, so all lose it")
+        XCTAssertEqual(model.menuTargets(for: pictures[1]), [pictures[1], pictures[3]], "a right-click on the selection")
+        XCTAssertEqual(model.menuTargets(for: pictures[2]), [pictures[2]], "a right-click beside it")
+
+        // ⇧ selects a range, Escape lets go of it and stays in the grid.
+        model.extendSelection(to: pictures[1])
+        XCTAssertEqual(model.subjects, [pictures[0], pictures[1]])
+        type(String(NSEvent.SpecialKey.rightArrow.unicodeScalar), flags: .shift)
+        XCTAssertEqual(model.subjects, [pictures[0], pictures[1], pictures[2]])
+        type("\u{1b}", code: 53)
+        XCTAssertTrue(model.selection.isEmpty)
+        XCTAssertTrue(model.isBrowsing)
+
+        // ⌘A, then to the Trash together and back with one ⌘Z.
+        model.selectAll()
+        model.toggleSelection(pictures[0])
+        XCTAssertTrue(command("\u{7f}", code: 51))
+        XCTAssertEqual(model.folderItems, [pictures[0]])
+        XCTAssertEqual(model.browsed, pictures[0])
+        XCTAssertTrue(model.selection.isEmpty)
+        try await Task.sleep(for: .milliseconds(50)) // Undo groups end with the event.
+        model.undo.undo()
+        try await until { self.model.folderItems == pictures }
+
+        // Several pictures from Finder open as the grid of their folder, selected.
+        model.open([pictures[1], pictures[3]].map { URL(fileURLWithPath: $0) })
+        XCTAssertTrue(model.isBrowsing)
+        XCTAssertEqual(model.subjects, [pictures[1], pictures[3]])
+    }
+
+    func testFollowsTheFolderAndResizesTheGrid() async throws {
+        let one = try picture("Tatil/1.jpg", 60, 40)
+        model.open([URL(fileURLWithPath: one)])
+        try await until { self.model.folderItems == [one] }
+        let two = try picture("Tatil/2.jpg", 60, 40)
+        try await until { self.model.folderItems == [one, two] }
+        try FileManager.default.removeItem(atPath: two)
+        try await until { self.model.folderItems == [one] }
+
+        model.browse()
+        XCTAssertEqual(model.gridWidth, 212)
+        XCTAssertTrue(command("+", code: 24))
+        XCTAssertEqual(model.gridWidth, 272)
+        XCTAssertTrue(command("-", code: 27))
+        XCTAssertTrue(command("-", code: 27))
+        XCTAssertEqual(model.gridWidth, 172)
+        try await until { self.model.browseColumns > 4 }
+        XCTAssertTrue(command("0", code: 29))
+        XCTAssertEqual(model.gridWidth, 212)
+    }
+
     func testTurnsAPictureAndShowsItsDetails() async throws {
         let one = try picture("Tatil/1.jpg", 600, 400), two = try picture("Tatil/2.jpg", 300, 200)
         model.open([URL(fileURLWithPath: one)])
         try await until { self.model.folderItems == [one, two] && self.shownWidth == 600 }
         func menu(_ path: String) -> NSMenu {
-            let menu = PictureMenu(model: model) { path }
+            let menu = PictureMenu(model: model) { [path] }
             menu.menuNeedsUpdate(menu)
             return menu
         }
@@ -282,7 +347,7 @@ final class WindowTests: XCTestCase {
         try await until { self.model.folderItems == [one, two, ten] }
         let red = model.library.addLabel(name: "Tatil", color: .red)
         func menu(_ path: String) -> NSMenu {
-            let menu = PictureMenu(model: model) { path }
+            let menu = PictureMenu(model: model) { [path] }
             menu.menuNeedsUpdate(menu)
             return menu
         }

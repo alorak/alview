@@ -99,11 +99,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let isControlFocused = NSApp.isFullKeyboardAccessEnabled
             && !(window.firstResponder is CanvasView) && window.firstResponder !== window
         if isControlFocused, let key = event.charactersIgnoringModifiers, [" ", "\r", "\u{3}"].contains(key) { return false }
+        // With ⇧ the arrows select in the grid.
+        let extending = event.modifierFlags.contains(.shift)
         switch event.specialKey {
-        case .leftArrow where model.isBrowsing: model.moveInList(columns: -1); return true
-        case .rightArrow where model.isBrowsing: model.moveInList(columns: 1); return true
-        case .upArrow where model.isBrowsing: model.moveInList(rows: -1); return true
-        case .downArrow where model.isBrowsing: model.moveInList(rows: 1); return true
+        case .leftArrow where model.isBrowsing: model.moveInList(columns: -1, extending: extending); return true
+        case .rightArrow where model.isBrowsing: model.moveInList(columns: 1, extending: extending); return true
+        case .upArrow where model.isBrowsing: model.moveInList(rows: -1, extending: extending); return true
+        case .downArrow where model.isBrowsing: model.moveInList(rows: 1, extending: extending); return true
         case .carriageReturn where model.isBrowsing, .enter where model.isBrowsing:
             if let path = model.browsed { model.select(path) }
             return true
@@ -144,23 +146,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
     @objc private func showPermissions() { model.openFolderPermissions() }
     @objc private func openFile() { model.chooseFile() }
-    @objc private func reveal() { if let path = model.subject { model.reveal(path) } }
-    @objc private func getInfo() { if let path = model.subject { model.showInfo(path) } }
+    @objc private func reveal() { model.reveal(model.subjects) }
+    /// Rename and Get Info are for one picture.
+    private var onlySubject: String? { model.subjects.count == 1 ? model.subjects.first : nil }
+    @objc private func getInfo() { if let path = onlySubject { model.showInfo(path) } }
     @objc private func toggleInfoSidebar() { model.showsInfoSidebar.toggle() }
-    @objc private func rotateRight() { if let path = model.subject { model.rotate(path, by: 1) } }
-    @objc private func rotateLeft() { if let path = model.subject { model.rotate(path, by: -1) } }
-    @objc private func rename() { if let path = model.subject { model.askForName(path) } }
-    @objc private func trash() { if let path = model.subject { model.trash(path) } }
+    @objc private func rotateRight() { model.rotate(model.subjects, by: 1) }
+    @objc private func rotateLeft() { model.rotate(model.subjects, by: -1) }
+    @objc private func rename() { if let path = onlySubject { model.askForName(path) } }
+    @objc private func trash() { model.trash(model.subjects) }
     /// ⌘C, when no text field takes it.
-    @objc func copy(_ sender: Any?) { if let path = model.subject { model.copy(path) } }
-    @objc private func copyPath() { if let path = model.subject { model.copyPath(path) } }
+    @objc func copy(_ sender: Any?) { model.copy(model.subjects) }
+    /// ⌘A in the grid, when no text field takes it.
+    @objc func selectAll(_ sender: Any?) { model.selectAll() }
+    @objc private func copyPath() { model.copyPath(model.subjects) }
     @objc private func previous() { model.step(-1) }
     @objc private func next() { model.step(1) }
     @objc private func star() { model.toggleStar() }
     @objc private func openLabels() { if model.current != nil, !model.isFullScreen, !model.isBrowsing { model.isLabelPickerOpen = true } }
-    @objc private func zoomIn() { model.canvas.zoom(by: 1.25) }
-    @objc private func zoomOut() { model.canvas.zoom(by: 0.8) }
-    @objc private func fit() { model.canvas.fit() }
+    // In the grid, the zoom keys change the size of the thumbnails.
+    @objc private func zoomIn() { if model.isBrowsing { model.resizeGrid(by: 1) } else { model.canvas.zoom(by: 1.25) } }
+    @objc private func zoomOut() { if model.isBrowsing { model.resizeGrid(by: -1) } else { model.canvas.zoom(by: 0.8) } }
+    @objc private func fit() { if model.isBrowsing { model.resetGrid() } else { model.canvas.fit() } }
     @objc private func actualSize() { model.canvas.actualSize() }
     @objc private func browse() { model.toggleBrowsing() }
     @objc private func toggleSidebar() { model.showsSidebar.toggle() }
@@ -172,18 +179,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         case #selector(previous): return model.canStep(-1)
         case #selector(next): return model.canStep(1)
         case #selector(star):
-            let isStarred = model.subject.map { model.library.isStarred($0) } ?? false
+            let subjects = model.subjects
+            let isStarred = !subjects.isEmpty && subjects.allSatisfy { model.library.isStarred($0) }
             item.title = isStarred ? String(localized: "Remove Star") : String(localized: "Star")
-            return model.subject != nil
+            return !subjects.isEmpty
         case #selector(openLabels): return model.current != nil && !model.isFullScreen && !model.isBrowsing
-        case #selector(copy(_:)), #selector(copyPath), #selector(rename), #selector(trash), #selector(reveal),
-             #selector(getInfo), #selector(rotateRight), #selector(rotateLeft):
-            return model.subject != nil
+        case #selector(rename), #selector(getInfo): return onlySubject != nil
+        case #selector(copy(_:)), #selector(copyPath), #selector(trash), #selector(reveal), #selector(rotateRight), #selector(rotateLeft):
+            return !model.subjects.isEmpty
+        case #selector(selectAll(_:)): return model.isBrowsing && !model.items.isEmpty
         case #selector(browse):
             item.title = model.isBrowsing ? String(localized: "Back to Picture") : String(localized: "Show All Pictures")
             return model.current != nil
-        case #selector(zoomIn), #selector(zoomOut), #selector(fit), #selector(actualSize):
-            return model.current != nil && !model.isBrowsing
+        case #selector(zoomIn), #selector(zoomOut), #selector(fit): return model.isBrowsing || model.current != nil
+        case #selector(actualSize): return model.current != nil && !model.isBrowsing
         case #selector(toggleInfoSidebar):
             item.title = model.showsInfoSidebar ? String(localized: "Hide Info") : String(localized: "Show Info at the Side")
             return !model.isFullScreen

@@ -34,6 +34,17 @@ final class AppModel {
     private(set) var isBrowsing = false
     /// The picture marked with the keys while browsing.
     private(set) var browsed: String?
+    /// Pictures picked with ⌘ or ⇧ in the grid. The commands act on all of them.
+    private(set) var selection: Set<String> = []
+    /// Where a ⇧ range starts.
+    @ObservationIgnored private var selectionAnchor: String?
+    /// The width of a cell of the grid; ⌘+ and ⌘- change it while browsing.
+    var gridWidth: Double = AppModel.storedGridWidth {
+        didSet { UserDefaults.standard.set(gridWidth, forKey: "grid.size") }
+    }
+    static let gridWidths: [Double] = [132, 172, 212, 272, 352]
+    @ObservationIgnored private let watcher = FolderWatcher()
+    @ObservationIgnored private var isFolderRefreshDue = false
     @ObservationIgnored var browseColumns = 1
     /// Folders and the lists of stars and labels each keep their own order.
     private var folderSort = ListSort(stored: UserDefaults.standard.string(forKey: "sort.folder")) ?? ListSort(.name)
@@ -66,7 +77,7 @@ final class AppModel {
 
     init(library: Library) {
         self.library = library
-        canvas.menu = PictureMenu(model: self) { [weak self] in self?.current }
+        canvas.menu = PictureMenu(model: self) { [weak self] in self?.current.map { [$0] } ?? [] }
         canvas.onStep = { [weak self] in self?.step($0) }
         canvas.onLoad = { [weak self] isReadable in
             guard let self else { return }
@@ -104,8 +115,66 @@ final class AppModel {
 
     func labelledCount(_ label: String?) -> Int { library.labelled(label).count { !missing.contains($0) } }
 
-    /// What the star, label and file commands act on.
+    /// The picture that the star, label and file commands act on.
     var subject: String? { isBrowsing ? browsed : current }
+
+    /// All pictures that the commands act on: the selection in the grid, or the subject alone.
+    var subjects: [String] {
+        if isBrowsing, !selection.isEmpty { return items.filter { selection.contains($0) } }
+        return subject.map { [$0] } ?? []
+    }
+
+    /// What a right-click on a thumbnail acts on: the selection it is part of, or the picture alone.
+    func menuTargets(for path: String) -> [String] {
+        isBrowsing && selection.contains(path) ? subjects : [path]
+    }
+
+    // MARK: Selecting
+
+    /// ⌘-click: adds a picture to the selection or takes it out.
+    func toggleSelection(_ path: String) {
+        if selection.isEmpty, let browsed, browsed != path { selection.insert(browsed) }
+        if selection.remove(path) == nil { selection.insert(path) }
+        browsed = path
+        selectionAnchor = path
+    }
+
+    /// ⇧-click or ⇧ with the arrows: everything from where the selection started up to here.
+    func extendSelection(to path: String) {
+        let items = items
+        let anchor = selectionAnchor ?? browsed ?? path
+        guard let from = items.firstIndex(of: anchor), let to = items.firstIndex(of: path) else { return }
+        selection = Set(items[min(from, to)...max(from, to)])
+        selectionAnchor = anchor
+        browsed = path
+    }
+
+    func selectAll() {
+        guard isBrowsing else { return }
+        selection = Set(items)
+        selectionAnchor = browsed ?? items.first
+    }
+
+    func clearSelection() {
+        if !selection.isEmpty { selection = [] }
+        selectionAnchor = nil
+    }
+
+    // MARK: Grid size
+
+    private static var storedGridWidth: Double {
+        let stored = UserDefaults.standard.double(forKey: "grid.size")
+        return gridWidths.contains(stored) ? stored : 212
+    }
+
+    /// One size larger (1) or smaller (-1).
+    func resizeGrid(by step: Int) {
+        let widths = Self.gridWidths
+        let index = widths.firstIndex(of: gridWidth) ?? 2
+        gridWidth = widths[min(widths.count - 1, max(0, index + step))]
+    }
+
+    func resetGrid() { gridWidth = 212 }
 
     // MARK: Sorting
 
@@ -177,22 +246,32 @@ final class AppModel {
         isBrowsing = true
     }
 
-    /// Escape: from a picture up to its list, and back.
+    /// Escape: from a picture up to its list, and back. A selection goes first.
     func toggleBrowsing() {
+        if isBrowsing, !selection.isEmpty { return clearSelection() }
         if !isBrowsing { browse() } else if current != nil { isBrowsing = false }
     }
 
-    func moveInList(columns: Int = 0, rows: Int = 0) {
+    /// With `extending`, as with ⇧, the selection grows up to the new place.
+    func moveInList(columns: Int = 0, rows: Int = 0, extending: Bool = false) {
         let items = items
-        guard let browsed, let index = items.firstIndex(of: browsed) else { return self.browsed = items.first }
-        let target = index + columns + rows * browseColumns
-        if items.indices.contains(target) { self.browsed = items[target] }
-        else if rows > 0, index / browseColumns < (items.count - 1) / browseColumns { self.browsed = items.last }
+        if extending, selectionAnchor == nil { selectionAnchor = browsed }
+        if let browsed, let index = items.firstIndex(of: browsed) {
+            let target = index + columns + rows * browseColumns
+            if items.indices.contains(target) { self.browsed = items[target] }
+            else if rows > 0, index / browseColumns < (items.count - 1) / browseColumns { self.browsed = items.last }
+        } else {
+            browsed = items.first
+        }
+        if extending, let browsed { extendSelection(to: browsed) }
     }
 
     // MARK: Opening
 
     func open(_ urls: [URL], asGrid: Bool = false) {
+        let pictures = urls.filter(\.isFileURL).map(\.filePath)
+            .filter { ImageFiles.isImage($0) && FileManager.default.fileExists(atPath: $0) }
+        if pictures.count > 1 { return openSeveral(pictures) }
         guard let url = urls.first(where: \.isFileURL) else { return }
         let path = url.filePath
         var isDirectory: ObjCBool = false
@@ -220,6 +299,20 @@ final class AppModel {
         }
     }
 
+    /// Several pictures from Finder: their folder as a grid, with them selected.
+    private func openSeveral(_ pictures: [String]) {
+        let first = pictures[0]
+        let here = pictures.filter { $0.folderPath == first.folderPath }
+        tab = .folder
+        select(first)
+        browse()
+        selection = Set(here)
+        selectionAnchor = first
+        browsed = first
+        let count = pictures.count - here.count
+        if count > 0 { say(String(localized: "\(count) pictures in other folders were left out")) }
+    }
+
     func chooseFile() {
         let urls = dialogs.chooseFile()
         if !urls.isEmpty { open(urls) }
@@ -234,10 +327,11 @@ final class AppModel {
     /// Opens a picture of the list.
     func select(_ path: String) {
         isBrowsing = false
+        clearSelection()
         load(path)
     }
 
-    private func load(_ path: String) {
+    func load(_ path: String) {
         current = path
         isUnreadable = false
         canvas.show(path, turns: library.rotation(of: path))
@@ -245,9 +339,29 @@ final class AppModel {
             folder = path.folderPath
             folderItems = [path]
             isFolderBlocked = false
+            clearSelection()
+            watchFolder()
             refreshFolder()
         }
         settle()
+    }
+
+    /// The list follows files added, removed or renamed in Finder.
+    private func watchFolder() {
+        watcher.watch(folder) { [weak self] in self?.folderChanged() }
+    }
+
+    /// Several changes in a row are read at once.
+    private func folderChanged() {
+        guard !isFolderRefreshDue else { return }
+        isFolderRefreshDue = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard let self else { return }
+            self.isFolderRefreshDue = false
+            self.refreshFolder()
+            self.refreshMarked()
+        }
     }
 
     /// The user is back in alview, perhaps from Finder or System Settings.
@@ -287,6 +401,8 @@ final class AppModel {
         folder = path
         folderItems = []
         isFolderBlocked = true
+        clearSelection()
+        watchFolder()
         tab = .folder
         browse()
     }
@@ -312,53 +428,25 @@ final class AppModel {
         if isBrowsing { browsed = path } else { select(path) }
     }
 
-    private func target(_ step: Int) -> String? {
+    func target(_ step: Int) -> String? {
         ImageFiles.neighbor(of: current, in: items, anchor: anchor, step: step)
     }
 
     private func listChanged() {
         anchor = 0
+        clearSelection()
         settle()
     }
 
     /// Remembers the place in the list and gets the neighbours ready.
-    private func settle() {
+    func settle() {
         let items = items
         if let current, let index = items.firstIndex(of: current) { anchor = index }
         let near = [1, -1, 2].compactMap { ImageFiles.neighbor(of: current, in: items, anchor: anchor, step: $0) }
         ImageLoader.preload(near, maxPixel: canvas.screenPixels)
     }
 
-    // MARK: Stars and labels
-
-    func toggleStar() { if let subject { library.toggleStar(subject) } }
-
-    func toggleLabel(at index: Int) {
-        guard let subject, library.labels.indices.contains(index) else { return }
-        library.toggle(library.labels[index].id, subject)
-    }
-
-    func deleteLabel(_ label: ImageLabel) {
-        let count = library.count(label.id)
-        guard count == 0 || dialogs.confirmDeletingLabel(label.name, count) else { return }
-        if labelFilter == label.id { labelFilter = nil }
-        library.deleteLabel(label.id)
-    }
-
-    func addNewLabel(to path: String) {
-        if isBrowsing || path != current { select(path) }
-        isLabelPickerOpen = true
-        isNamingLabel = true
-    }
-
-    // MARK: Turning and details
-
-    /// Turns a picture clockwise (1) or anticlockwise (-1). The file stays as it is:
-    /// alview remembers the turn, like a star.
-    func rotate(_ path: String, by turns: Int) {
-        library.rotate(path, by: turns)
-        if path == current { canvas.show(path, turns: library.rotation(of: path)) }
-    }
+    // MARK: Details
 
     /// Over the window; with the details at the side, the picture is marked there instead.
     func showInfo(_ path: String) {
@@ -375,91 +463,55 @@ final class AppModel {
 
     func closeInfo() { infoPath = nil }
 
-    // MARK: Files
-
-    func copy(_ path: String) {
-        pasteboard.clearContents()
-        pasteboard.writeObjects([URL(fileURLWithPath: path) as NSURL])
-        say(String(localized: "Picture copied"))
+    func close() {
+        current = nil
+        canvas.show(nil)
     }
 
-    func copyPath(_ path: String) {
-        pasteboard.clearContents()
-        pasteboard.setString(path, forType: .string)
-        say(String(localized: "Path copied"))
+    // MARK: Changes to the files
+
+    /// After a file was renamed: it keeps its place, its details and its selection.
+    func renamed(_ old: String, to new: String) {
+        info[new] = info.removeValue(forKey: old)
+        if let index = folderItems.firstIndex(of: old) {
+            folderItems[index] = new
+            folderItems = folderSort.apply(to: folderItems, info: info)
+        }
+        if selection.remove(old) != nil { selection.insert(new) }
+        if selectionAnchor == old { selectionAnchor = new }
+        if browsed == old { browsed = new }
+        if current == old { load(new) }
     }
 
-    func askForName(_ path: String) {
-        let name = path.fileName as NSString
-        if let new = dialogs.askForName(name.deletingPathExtension, name.pathExtension) { rename(path, to: new) }
-    }
-
-    func rename(_ path: String, to name: String) {
-        do {
-            let new = try ImageFiles.rename(path, to: name)
-            guard new != path else { return }
-            library.rename(path, to: new)
-            info[new] = info.removeValue(forKey: path)
-            if let index = folderItems.firstIndex(of: path) {
-                folderItems[index] = new
-                folderItems = folderSort.apply(to: folderItems, info: info)
+    /// After files went to the Trash: forgets their marks, which it returns for undo.
+    /// The grid marks the picture after them, and the canvas moves on to one, or closes.
+    func removed(_ paths: [String]) -> [Library.Entry?] {
+        let gone = Set(paths), before = items
+        let next = current.flatMap { current in
+            before.firstIndex(of: current).flatMap { index in
+                before[(index + 1)...].first { !gone.contains($0) } ?? before[..<index].last { !gone.contains($0) }
             }
-            if browsed == path { browsed = new }
-            if current == path { load(new) }
-            let old = (path.fileName as NSString).deletingPathExtension
-            undo.registerUndo(withTarget: self) { model in MainActor.assumeIsolated { model.rename(new, to: old) } }
-            undo.setActionName(String(localized: "Rename"))
-        } catch ImageFiles.RenameError.invalidName {
-            say(String(localized: "This name cannot be used."))
-        } catch ImageFiles.RenameError.nameTaken {
-            say(String(localized: "There is already a file with this name."))
-        } catch {
-            say(error.localizedDescription)
         }
-    }
-
-    /// Moves on to the next picture. ⌘Z puts the file back with its star and labels.
-    func trash(_ path: String) {
-        var place: NSURL?
-        do {
-            try FileManager.default.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: &place)
-        } catch {
-            return say(error.localizedDescription)
+        let index = before.firstIndex { gone.contains($0) }
+        let entries = paths.map { library.remove($0) }
+        folderItems.removeAll { gone.contains($0) }
+        selection.subtract(gone)
+        if let browsed, gone.contains(browsed) {
+            let after = items
+            self.browsed = after.isEmpty ? nil : after[min(index ?? 0, after.count - 1)]
         }
-        let next = target(1) ?? target(-1)
-        let index = items.firstIndex(of: path)
-        let entry = library.remove(path)
-        folderItems.removeAll { $0 == path }
-        if browsed == path, let index {
-            browsed = items.isEmpty ? nil : items[min(index, items.count - 1)]
-        }
-        if path == current {
+        if let current, gone.contains(current) {
             if !isBrowsing, let next { load(next) } else { close() }
         } else {
             settle()
         }
-        guard let place = place as URL? else { return say(String(localized: "Moved to Trash")) }
-        undo.registerUndo(withTarget: self) { model in
-            MainActor.assumeIsolated { model.putBack(place, to: path, entry) }
-        }
-        undo.setActionName(String(localized: "Move to Trash"))
-        say(String(localized: "Moved to Trash. Press ⌘Z to undo"))
+        return entries
     }
 
-    private func putBack(_ place: URL, to path: String, _ entry: Library.Entry?) {
-        do {
-            try FileManager.default.moveItem(at: place, to: URL(fileURLWithPath: path))
-        } catch {
-            return say(error.localizedDescription)
-        }
-        if let entry { library.restore(entry, at: path) }
-        if isBrowsing { browsed = path } else { load(path) }
+    /// After files came back from the Trash.
+    func restored(_ paths: [String]) {
+        if isBrowsing { browsed = paths.first } else if let first = paths.first { load(first) }
         refreshFolder()
-    }
-
-    private func close() {
-        current = nil
-        canvas.show(nil)
     }
 
     func openFolderPermissions() { NSWorkspace.shared.open(Permission.settings) }

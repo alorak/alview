@@ -9,7 +9,7 @@ struct TopBar: View {
             if model.isBrowsing {
                 if !isFolderInSidebar { chip }
                 if !model.isListBlocked {
-                    Text(Self.pictures(model.items.count))
+                    Text(Self.pictures(model.items.count, selected: model.selection.count))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Theme.text2)
                 }
@@ -35,8 +35,11 @@ struct TopBar: View {
         .overlay(alignment: .bottom) { Theme.border.frame(height: 1) }
     }
 
-    private static func pictures(_ count: Int) -> String {
-        count == 1 ? String(localized: "1 picture") : String(localized: "\(count) pictures")
+    private static func pictures(_ count: Int, selected: Int) -> String {
+        let all = count == 1 ? String(localized: "1 picture") : String(localized: "\(count) pictures")
+        guard selected > 0 else { return all }
+        let count = selected
+        return all + " · " + String(localized: "\(count) selected")
     }
 
     /// The sidebar names the open folder itself.
