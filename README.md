@@ -21,7 +21,8 @@
 - Previews of all pictures in the same folder in the sidebar, with a button to switch to another folder
 - **Stars** and **coloured labels** that collect pictures from different folders
 - A label opens like a folder: all its pictures side by side, and inside one the arrow keys stay in that label
-- Sort the grid by name, date or file size; the arrow keys follow the same order
+- Sort the grid by name, date, date taken or file size; the arrow keys follow the same order
+- Select several pictures in the grid with ⌘-click, ⇧-click, ⇧ and the arrows or ⌘A, and star, label, turn, copy or move them to the Trash together
 - Right-click menu: rename, move to Trash, copy, copy path, star, label, rotate and Get Info
 - Rotating only changes how alview shows a picture; the file stays as it is
 - Get Info shows the dimensions, file size, dates, camera, lens, exposure and location
@@ -46,20 +47,22 @@ The app is not notarized. If macOS blocks the first launch: **System Settings �
 | Star | <kbd>S</kbd> |
 | Labels | <kbd>L</kbd>, or <kbd>1</kbd>–<kbd>9</kbd> for the first nine |
 | Rename | <kbd>R</kbd> |
+| Select in the grid | ⌘-click, ⇧-click, <kbd>⇧</kbd> and the arrows, <kbd>⌘A</kbd> |
 | Move to Trash | <kbd>⌘⌫</kbd> |
 | Rotate right / left | <kbd>⌘R</kbd> / <kbd>⇧⌘R</kbd> |
-| Get Info (any key closes it) | <kbd>⌘I</kbd> |
+| Get Info (any key but ⌘C closes it) / at the side | <kbd>⌘I</kbd> / <kbd>⌥⌘I</kbd> |
 | Show in Finder | <kbd>⌥⌘R</kbd> |
 | Undo renaming or moving to Trash | <kbd>⌘Z</kbd> |
 | Copy / copy path | <kbd>⌘C</kbd> / <kbd>⌥⌘C</kbd> |
 | Zoom | <kbd>⌘+</kbd> or <kbd>⌘=</kbd> / <kbd>⌘-</kbd>, pinch or double-click |
+| Thumbnail size in the grid | <kbd>⌘+</kbd> / <kbd>⌘-</kbd>, <kbd>⌘0</kbd> for the usual size |
 | Fit to window / actual size | <kbd>⌘0</kbd> / <kbd>⌘1</kbd> |
 | Sidebar | <kbd>B</kbd> |
 | Full screen | <kbd>⌃⌘F</kbd> |
 
-## Where stars and labels are kept
+## Where stars, labels and turns are kept
 
-In `~/Library/Application Support/alview/library.json`. The pictures themselves are not changed. A picture that you move or rename in Finder keeps its star and labels.
+In `~/Library/Application Support/alview/library.json`, with how far each picture is turned. The pictures themselves are not changed. A picture that you move or rename in Finder keeps its star, labels and turn.
 
 ## Folder permissions
 

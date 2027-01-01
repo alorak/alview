@@ -21,7 +21,8 @@
 - Kenar çubuğunda aynı klasördeki bütün görsellerin önizlemesi, başka klasöre geçmek için bir düğme
 - Farklı klasörlerdeki görselleri bir araya getiren **yıldız** ve **renkli etiketler**
 - Etiket klasör gibi açılır: bütün görselleri yan yana görünür, birine girince ok tuşları o etiketin içinde kalır
-- Izgarayı ada, tarihe ya da dosya boyutuna göre sırala; ok tuşları da aynı sırayı izler
+- Izgarayı ada, tarihe, çekim tarihine ya da dosya boyutuna göre sırala; ok tuşları da aynı sırayı izler
+- Izgarada ⌘-tık, ⇧-tık, ⇧ ile oklar ya da ⌘A ile birden çok görsel seç; hepsini birlikte yıldızla, etiketle, döndür, kopyala ya da çöpe taşı
 - Sağ tık menüsü: yeniden adlandır, çöpe taşı, kopyala, yolu kopyala, yıldızla, etiketle, döndür, bilgi al
 - Döndürmek yalnızca alview'un görseli nasıl gösterdiğini değiştirir; dosya olduğu gibi kalır
 - Bilgi Al; boyutları, dosya boyutunu, tarihleri, kamerayı, objektifi, pozlamayı ve konumu gösterir
@@ -46,20 +47,22 @@ Uygulama Apple onaylı değildir. macOS ilk açılışı engellerse: **Sistem Ay
 | Yıldızla | <kbd>S</kbd> |
 | Etiketler | <kbd>L</kbd>; ilk dokuzu için <kbd>1</kbd>–<kbd>9</kbd> |
 | Yeniden adlandır | <kbd>R</kbd> |
+| Izgarada seç | ⌘-tık, ⇧-tık, <kbd>⇧</kbd> ile oklar, <kbd>⌘A</kbd> |
 | Çöpe taşı | <kbd>⌘⌫</kbd> |
 | Sağa / sola döndür | <kbd>⌘R</kbd> / <kbd>⇧⌘R</kbd> |
-| Bilgi al (herhangi bir tuş kapatır) | <kbd>⌘I</kbd> |
+| Bilgi al (⌘C dışında her tuş kapatır) / kenarda | <kbd>⌘I</kbd> / <kbd>⌥⌘I</kbd> |
 | Finder'da göster | <kbd>⌥⌘R</kbd> |
 | Yeniden adlandırmayı ya da çöpe taşımayı geri al | <kbd>⌘Z</kbd> |
 | Kopyala / yolu kopyala | <kbd>⌘C</kbd> / <kbd>⌥⌘C</kbd> |
 | Yakınlaştır | <kbd>⌘+</kbd> ya da <kbd>⌘=</kbd> / <kbd>⌘-</kbd>, iki parmak ya da çift tık |
+| Izgaradaki küçük görsellerin boyu | <kbd>⌘+</kbd> / <kbd>⌘-</kbd>; olağan boy için <kbd>⌘0</kbd> |
 | Pencereye sığdır / gerçek boyut | <kbd>⌘0</kbd> / <kbd>⌘1</kbd> |
 | Kenar çubuğu | <kbd>B</kbd> |
 | Tam ekran | <kbd>⌃⌘F</kbd> |
 
-## Yıldız ve etiketler nerede durur?
+## Yıldız, etiket ve döndürmeler nerede durur?
 
-`~/Library/Application Support/alview/library.json` dosyasında. Görsellerin kendisi değişmez. Finder'da taşıdığın ya da adını değiştirdiğin görsel yıldızını ve etiketlerini korur.
+`~/Library/Application Support/alview/library.json` dosyasında; her görselin ne kadar döndürüldüğü de orada. Görsellerin kendisi değişmez. Finder'da taşıdığın ya da adını değiştirdiğin görsel yıldızını, etiketlerini ve döndürmesini korur.
 
 ## Klasör izinleri
 
