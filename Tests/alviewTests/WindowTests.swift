@@ -214,7 +214,7 @@ final class WindowTests: XCTestCase {
         XCTAssertEqual(model.folderItems, [pictures[0]])
         XCTAssertEqual(model.browsed, pictures[0])
         XCTAssertTrue(model.selection.isEmpty)
-        try await Task.sleep(for: .milliseconds(50)) // Undo groups end with the event.
+        try await undoGroupEnds()
         model.undo.undo()
         try await until { self.model.folderItems == pictures }
 
@@ -376,22 +376,22 @@ final class WindowTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: sea), "never writes over another file")
         model.rename(sea, to: "../kaçak")
         XCTAssertTrue(FileManager.default.fileExists(atPath: sea))
-        try await Task.sleep(for: .milliseconds(50)) // Undo groups end with the event.
+        try await undoGroupEnds()
         model.rename(sea, to: "Deniz")
         XCTAssertEqual(model.library.starred, [two.folderPath + "/Deniz.jpg"])
-        try await Task.sleep(for: .milliseconds(50))
+        try await undoGroupEnds()
         model.undo.undo()
         XCTAssertEqual(model.library.starred, [sea])
 
         // To the Trash and back, with the star and the label.
         model.select(sea)
-        try await Task.sleep(for: .milliseconds(50))
+        try await undoGroupEnds()
         try choose("Move to Trash", in: menu(sea))
         XCTAssertFalse(FileManager.default.fileExists(atPath: sea))
         XCTAssertEqual(model.current, ten)
         XCTAssertEqual(model.folderItems, [one, ten])
         XCTAssertEqual(model.library.starred, [])
-        try await Task.sleep(for: .milliseconds(50))
+        try await undoGroupEnds()
         model.undo.undo()
         XCTAssertTrue(FileManager.default.fileExists(atPath: sea))
         XCTAssertEqual(model.library.starred, [sea])
@@ -711,14 +711,14 @@ final class WindowTests: XCTestCase {
         XCTAssertTrue(model.isBrowsing)
         XCTAssertEqual(model.browsed?.fileName, "0.jpg")
         XCTAssertEqual(model.current?.fileName, "0.jpg")
-        try await Task.sleep(for: .milliseconds(50))
+        try await undoGroupEnds()
         key(.delete)
         XCTAssertEqual(model.folderItems.count, 3, "the delete key alone does not move a picture to the Trash")
         XCTAssertTrue(command("\u{7f}", code: 51), "⌘⌫ does")
         XCTAssertTrue(model.isBrowsing)
         XCTAssertEqual(model.browsed, pictures[1])
         XCTAssertNil(model.current)
-        try await Task.sleep(for: .milliseconds(50))
+        try await undoGroupEnds()
         model.undo.undo()
         XCTAssertTrue(model.isBrowsing)
         try await until { self.model.folderItems.map(\.fileName) == ["0.jpg", "2.jpg", "3.jpg"] }
@@ -779,6 +779,11 @@ final class WindowTests: XCTestCase {
 
     /// The layer with the picture.
     private var pageLayer: CALayer? { pageView?.layer?.sublayers?.first }
+
+    /// ⌘Z undoes one group of changes, and a group ends with the event that made it.
+    private func undoGroupEnds() async throws {
+        try await Task.sleep(for: .milliseconds(50))
+    }
 
     private func until(_ condition: () -> Bool, line: UInt = #line) async throws {
         for _ in 0..<250 {
