@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import UniformTypeIdentifiers
 
 /// Which files count as pictures, and the order they are shown in.
@@ -19,6 +20,25 @@ enum ImageFiles {
             .filter { !$0.hasPrefix(".") && isImage($0) }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
             .map { (folder as NSString).appendingPathComponent($0) }
+    }
+
+    /// When the photo was taken, as the camera wrote it; nil for pictures without it.
+    static func dateTaken(_ path: String) -> Date? {
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, options),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, CGImageSourceGetPrimaryImageIndex(source), options)
+                as? [CFString: Any],
+              let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] else { return nil }
+        let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String ?? exif[kCGImagePropertyExifDateTimeDigitized] as? String
+        return text.flatMap(exifDate)
+    }
+
+    /// "2024:07:14 18:22:10", as cameras write it, in the time of the place it was taken.
+    static func exifDate(_ text: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        return formatter.date(from: text)
     }
 
     /// The files that are not there. A folder that macOS keeps from alview does not count.

@@ -105,7 +105,7 @@ final class Library {
     func labelled(_ label: String?) -> [String] {
         remembered("label:" + (label ?? "")) {
             entries.compactMap { path, entry -> (String, Date)? in
-                let date = label.map { entry.labels[$0] } ?? entry.labels.values.min()
+                let date = label.map { entry.labels[$0] } ?? entry.labels.values.max()
                 return date.map { (path, $0) }
             }
             .sorted { ($1.1, $0.0) < ($0.1, $1.0) }

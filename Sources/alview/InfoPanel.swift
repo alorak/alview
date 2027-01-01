@@ -48,7 +48,7 @@ struct PictureInfo: Sendable {
         if frames > 1 { add(String(localized: "Frames"), frames.formatted()) }
         if turns != 0 { add(String(localized: "Rotation"), rotation(turns)) }
 
-        let taken = (exif[kCGImagePropertyExifDateTimeOriginal] as? String).flatMap(exifDate)
+        let taken = (exif[kCGImagePropertyExifDateTimeOriginal] as? String).flatMap(ImageFiles.exifDate)
         add(String(localized: "Taken"), taken?.formatted(date: .long, time: .shortened))
         add(String(localized: "Created"), (attributes[.creationDate] as? Date)?.formatted(date: .long, time: .shortened))
         add(String(localized: "Modified"), (attributes[.modificationDate] as? Date)?.formatted(date: .long, time: .shortened))
@@ -71,14 +71,6 @@ struct PictureInfo: Sendable {
         case 2: String(localized: "180°, in alview only")
         default: String(localized: "90° to the left, in alview only")
         }
-    }
-
-    /// "2024:07:14 18:22:10", as cameras write it.
-    private static func exifDate(_ text: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
-        return formatter.date(from: text)
     }
 
     /// "1/250 s · f/1.8 · ISO 100 · 26 mm"

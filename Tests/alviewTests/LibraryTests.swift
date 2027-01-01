@@ -1,3 +1,5 @@
+import ImageIO
+import UniformTypeIdentifiers
 import XCTest
 @testable import alview
 
@@ -112,6 +114,42 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(go("x", 1, 1), "b")
         XCTAssertEqual(go("x", 1, -1), "a")
         XCTAssertNil(ImageFiles.neighbor(of: "a", in: [], anchor: 0, step: 1))
+    }
+
+    func testSortsByTheDateTaken() throws {
+        let a = try photo("a.jpg", taken: "2020:05:01 10:00:00", modified: Date(timeIntervalSince1970: 1.7e9))
+        let b = try photo("b.jpg", taken: "2022:01:01 09:00:00", modified: Date(timeIntervalSince1970: 1.5e9))
+        let c = try photo("c.jpg", taken: nil, modified: Date(timeIntervalSince1970: 1.62e9)) // 2021
+        let info = ListSort.info(of: [a, b, c], taken: true)
+        XCTAssertEqual(info[a]?.taken, ImageFiles.exifDate("2020:05:01 10:00:00"))
+        XCTAssertNil(info[c]?.taken)
+        XCTAssertEqual(ListSort(.taken).apply(to: [a, b, c], info: info), [b, c, a], "a picture without a date taken goes by its file date")
+        XCTAssertEqual(ListSort(.date).apply(to: [a, b, c], info: info), [a, c, b])
+        XCTAssertNil(ListSort.info(of: [a]).first?.value.taken, "read only when asked")
+        let again = ListSort.info(of: [a], known: info)
+        XCTAssertEqual(again[a]?.keeping(info[a]!).taken, info[a]?.taken, "kept while the file is the same")
+    }
+
+    func testAllLabelledPicturesGoByTheirNewestLabel() throws {
+        let a = try make("a.png"), b = try make("b.png")
+        let library = Library(file: file)
+        let red = library.addLabel(name: "R", color: .red), blue = library.addLabel(name: "B", color: .blue)
+        library.toggle(red.id, a)
+        library.toggle(red.id, b)
+        library.toggle(blue.id, a)
+        XCTAssertEqual(library.labelled(nil), [a, b])
+    }
+
+    private func photo(_ name: String, taken: String?, modified: Date) throws -> String {
+        let url = folder.appending(path: name)
+        let file = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+        let context = CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        let properties = taken.map { [kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: $0]] as CFDictionary }
+        CGImageDestinationAddImage(file, context.makeImage()!, properties)
+        XCTAssertTrue(CGImageDestinationFinalize(file))
+        try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+        return url.path
     }
 
     /// Every text of the code has a Turkish one; a missing one would show up in English.

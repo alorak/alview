@@ -114,6 +114,8 @@ final class AppModel {
             if tab == .folder {
                 folderSort = newValue
                 folderItems = newValue.apply(to: folderItems, info: info)
+                // The dates taken are read only for this order.
+                if newValue.key == .taken { refreshFolder() }
             } else {
                 markedSort = newValue
                 refreshMarked()
@@ -130,10 +132,10 @@ final class AppModel {
     /// The task lets tests wait for it.
     @discardableResult
     func refreshMarked() -> Task<Void, Never> {
-        let paths = Array(library.entries.keys)
+        let paths = Array(library.entries.keys), taken = markedSort.key == .taken, known = info
         return Task {
             let (found, gone) = await Task.detached(priority: .userInitiated) {
-                (ListSort.info(of: paths), ImageFiles.missing(paths))
+                (ListSort.info(of: paths, taken: taken, known: known), ImageFiles.missing(paths))
             }.value
             add(found)
             if gone != missing { missing = gone }
@@ -142,7 +144,7 @@ final class AppModel {
     }
 
     private func add(_ found: [String: ListSort.FileInfo]) {
-        let all = info.merging(found) { $1 }
+        let all = info.merging(found) { old, new in new.keeping(old) }
         if all != info { info = all }
     }
 
@@ -288,10 +290,10 @@ final class AppModel {
     private typealias Listing = (paths: [String], info: [String: ListSort.FileInfo])
 
     private func list(_ folder: String) async throws -> Listing {
-        let lister = lister
+        let lister = lister, taken = folderSort.key == .taken, known = info
         return try await Task.detached(priority: .userInitiated) {
             let paths = try lister(folder)
-            return (paths, ListSort.info(of: paths))
+            return (paths, ListSort.info(of: paths, taken: taken, known: known))
         }.value
     }
 
