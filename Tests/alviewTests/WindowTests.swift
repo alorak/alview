@@ -183,7 +183,7 @@ final class WindowTests: XCTestCase {
     func testTurnsAPictureAndShowsItsDetails() async throws {
         let one = try picture("Tatil/1.jpg", 600, 400), two = try picture("Tatil/2.jpg", 300, 200)
         model.open([URL(fileURLWithPath: one)])
-        try await until { self.model.folderItems == [one, two] && self.shownImage?.width == 600 }
+        try await until { self.model.folderItems == [one, two] && self.shownWidth == 600 }
         func menu(_ path: String) -> NSMenu {
             let menu = PictureMenu(model: model) { path }
             menu.menuNeedsUpdate(menu)
@@ -197,22 +197,24 @@ final class WindowTests: XCTestCase {
 
         // Turned to the right, the orange sun on the left goes to the top.
         choose("Rotate Right", in: menu(one))
-        try await until { self.shownImage?.width == 400 }
+        try await until { self.shownWidth == 400 }
         XCTAssertEqual(model.library.rotation(of: one), 1)
-        let image = try XCTUnwrap(shownImage)
-        XCTAssertGreaterThan(red(image, 233, 100), 0.8, "the sun is at the top")
-        XCTAssertLessThan(red(image, 167, 500), 0.5)
+        XCTAssertEqual(shownImage?.width, 600, "the picture is not drawn again to turn it")
+        let top = try screenColor(233.0 / 400, 100.0 / 600), bottom = try screenColor(167.0 / 400, 500.0 / 600)
+        XCTAssertTrue(top.redComponent > 0.8 && bottom.redComponent < 0.5, "the sun is at the top: \(top) \(bottom)")
         XCTAssertTrue(command("R", code: 15, shift: true), "⇧⌘R turns it back")
-        try await until { self.shownImage?.width == 600 }
+        try await until { self.shownWidth == 600 }
         XCTAssertTrue(model.library.entries.isEmpty, "nothing is kept for a picture that is not turned")
         XCTAssertTrue(command("r", code: 15))
         XCTAssertTrue(command("r", code: 15))
-        try await until { self.shownImage?.width == 600 && self.model.library.rotation(of: one) == 2 }
+        try await until { self.shownWidth == 600 && self.model.library.rotation(of: one) == 2 }
         // Coming back to a turned picture shows it turned.
         model.step(1)
-        try await until { self.shownImage?.width == 300 }
+        try await until { self.shownWidth == 300 }
         model.step(-1)
-        try await until { self.shownImage?.width == 600 && self.red(self.shownImage!, 500, 160) > 0.8 }
+        try await until { self.shownWidth == 600 && self.pageLayer?.contents != nil }
+        let turned = try screenColor(500.0 / 600, 233.0 / 400)
+        XCTAssertGreaterThan(turned.redComponent, 0.8, "upside down, the sun is at the bottom right: \(turned)")
 
         // The details, closed by any key, which does nothing else.
         choose("Get Info", in: menu(one))
@@ -238,7 +240,7 @@ final class WindowTests: XCTestCase {
         model.open([URL(fileURLWithPath: big)])
         try await until { self.model.zoomPercent < 40 && self.pageLayer?.contents != nil }
         let sheet = try XCTUnwrap(model.canvas.subviews.first { "\(Swift.type(of: $0))" == "SheetView" })
-        let page = try XCTUnwrap(pageLayer?.delegate as? NSView)
+        let page = try XCTUnwrap(pageView)
         func follows() -> Bool {
             let shown = page.convert(page.bounds, to: model.canvas).intersection(model.canvas.bounds)
             return !sheet.isHidden && abs(sheet.frame.minX - shown.minX) < 1 && abs(sheet.frame.maxY - shown.maxY) < 1
@@ -644,7 +646,7 @@ final class WindowTests: XCTestCase {
         try await until { self.model.zoomPercent < 40 }
         delegate.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification))
         try await until { self.model.canvas.frame.size == self.window.contentView!.frame.size }
-        let shown = { self.pageLayer!.delegate as! NSView }
+        let shown = { self.pageView! }
         try await until {
             let frame = shown().convert(shown().bounds, to: self.model.canvas), canvas = self.model.canvas.bounds
             return min(abs(frame.width - canvas.width), abs(frame.height - canvas.height)) < 1 && abs(frame.midY - canvas.midY) < 1
@@ -673,18 +675,26 @@ final class WindowTests: XCTestCase {
 
     private var shownImage: CGImage? { pageLayer?.contents as! CGImage? }
 
-    /// The red of a pixel, counted from the top left corner.
-    private func red(_ image: CGImage, _ x: Int, _ y: Int) -> CGFloat {
-        let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
-                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        let pixels = context.data!.assumingMemoryBound(to: UInt8.self)
-        return CGFloat(pixels[y * image.width * 4 + x * 4]) / 255
+    /// The width of the picture as shown, turned or not.
+    private var shownWidth: CGFloat { pageView?.frame.width ?? 0 }
+
+    /// The colour on screen at a place of the shown picture, counted from its top left corner.
+    private func screenColor(_ x: CGFloat, _ y: CGFloat) throws -> NSColor {
+        let canvas = model.canvas, page = try XCTUnwrap(pageView)
+        let shown = page.convert(page.bounds, to: canvas)
+        let bitmap = try XCTUnwrap(canvas.bitmapImageRepForCachingDisplay(in: canvas.bounds))
+        canvas.cacheDisplay(in: canvas.bounds, to: bitmap)
+        let scale = CGFloat(bitmap.pixelsWide) / canvas.bounds.width
+        let column = Int((shown.minX + x * shown.width) * scale), row = Int((canvas.bounds.height - shown.maxY + y * shown.height) * scale)
+        return try XCTUnwrap(bitmap.colorAt(x: column, y: row)?.usingColorSpace(.sRGB))
     }
 
-    private var pageLayer: CALayer? {
-        model.canvas.subviews.compactMap { $0 as? NSScrollView }.first?.documentView?.layer
+    private var pageView: NSView? {
+        model.canvas.subviews.compactMap { $0 as? NSScrollView }.first?.documentView
     }
+
+    /// The layer with the picture.
+    private var pageLayer: CALayer? { pageView?.layer?.sublayers?.first }
 
     private func until(_ condition: () -> Bool, line: UInt = #line) async throws {
         for _ in 0..<250 {

@@ -17,7 +17,7 @@ final class Picture: @unchecked Sendable {
 
     var hasAlpha: Bool { ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) }
 
-    /// The same picture turned clockwise by quarter turns.
+    /// The same picture turned clockwise by quarter turns, for thumbnails.
     func turned(_ turns: Int) -> Picture? {
         let turns = ImageLoader.normal(turns)
         guard turns != 0 else { return self }
@@ -39,25 +39,24 @@ enum ImageLoader {
     private static let thumbnailQueue = queue(6, .userInitiated)
     private static let preloadQueue = queue(2, .utility)
 
-    static func cached(_ path: String, maxPixel: Int, turns: Int = 0) -> Picture? {
-        pictures.object(forKey: key(path, maxPixel, turns))
+    static func cached(_ path: String, maxPixel: Int) -> Picture? {
+        pictures.object(forKey: key(path, maxPixel, 0))
     }
 
-    /// `turns` turns the picture clockwise, as it was turned in alview.
-    static func picture(_ path: String, maxPixel: Int, turns: Int = 0) -> Picture? {
-        let key = key(path, maxPixel, turns)
+    /// As the file has it: the canvas turns the picture itself.
+    static func picture(_ path: String, maxPixel: Int) -> Picture? {
+        let key = key(path, maxPixel, 0)
         if let hit = pictures.object(forKey: key) { return hit }
-        let made = normal(turns) == 0 ? decode(path, maxPixel: maxPixel) : picture(path, maxPixel: maxPixel)?.turned(turns)
-        guard let picture = made else { return nil }
+        guard let picture = decode(path, maxPixel: maxPixel) else { return nil }
         pictures.setObject(picture, forKey: key, cost: picture.image.bytesPerRow * picture.image.height)
         return picture
     }
 
     /// Decodes the neighbours early, so that moving on is instant.
-    static func preload(_ paths: [(path: String, turns: Int)], maxPixel: Int) {
+    static func preload(_ paths: [String], maxPixel: Int) {
         preloadQueue.cancelAllOperations()
-        for (path, turns) in paths {
-            preloadQueue.addOperation { _ = picture(path, maxPixel: maxPixel, turns: turns) }
+        for path in paths {
+            preloadQueue.addOperation { _ = picture(path, maxPixel: maxPixel) }
         }
     }
 

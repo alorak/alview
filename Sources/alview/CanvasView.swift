@@ -13,6 +13,8 @@ final class CanvasView: NSView {
     private let sheet = SheetView()
     private let scroll = CanvasScrollView()
     private let page = NSView()
+    /// The picture itself, turned by a transform: turning it costs no memory.
+    private let image = CALayer()
     private var picture: Picture?
     private var path: String?
     /// Quarter turns clockwise, as the picture was turned in alview.
@@ -32,10 +34,12 @@ final class CanvasView: NSView {
         wantsLayer = true
         // Without this macOS lets a view draw beyond its own place, here over the top bar and the sidebar.
         clipsToBounds = true
+        // The page hosts a layer of our own, with the picture inside it.
+        page.layer = CALayer()
         page.wantsLayer = true
-        page.layerContentsRedrawPolicy = .never
-        page.layer?.contentsGravity = .resize
-        page.layer?.minificationFilter = .trilinear
+        image.contentsGravity = .resize
+        image.minificationFilter = .trilinear
+        page.layer?.addSublayer(image)
 
         scroll.contentView = CenteringClipView()
         scroll.documentView = page
@@ -66,19 +70,26 @@ final class CanvasView: NSView {
 
     // MARK: Showing
 
+    /// `turns` turns the picture clockwise by quarter turns, as it was turned in alview.
     func show(_ path: String?, turns: Int = 0) {
         generation += 1
         isLoadingDetail = false
+        let turns = ImageLoader.normal(turns)
+        // The same picture turned: nothing to read again.
+        if let path, path == self.path, let picture {
+            self.turns = turns
+            return present(picture)
+        }
         self.path = path
         self.turns = turns
         guard let path else { return clear() }
         let pixels = screenPixels
-        if let ready = ImageLoader.cached(path, maxPixel: pixels, turns: turns) { return present(ready) }
+        if let ready = ImageLoader.cached(path, maxPixel: pixels) { return present(ready) }
         // The old picture stays until the new one is ready, so nothing flashes.
         let mine = generation
         Task {
             let picture = await Task.detached(priority: .userInitiated) {
-                ImageLoader.picture(path, maxPixel: pixels, turns: turns)
+                ImageLoader.picture(path, maxPixel: pixels)
             }.value
             guard mine == self.generation else { return }
             if let picture { self.present(picture) } else { self.clear(); self.onLoad(false) }
@@ -87,7 +98,7 @@ final class CanvasView: NSView {
 
     private func clear() {
         picture = nil
-        page.layer?.contents = nil
+        image.contents = nil
         scroll.isHidden = true
         sheet.isHidden = true
     }
@@ -98,7 +109,8 @@ final class CanvasView: NSView {
         setContents(picture.image)
         sheet.hasAlpha = picture.hasAlpha
         scroll.isHidden = false
-        page.frame = CGRect(origin: .zero, size: picture.size)
+        page.frame = CGRect(origin: .zero, size: shownSize(of: picture))
+        placeImage(picture)
         applyFit()
         onLoad(true)
         if picture.isAnimated { animate() }
@@ -107,17 +119,34 @@ final class CanvasView: NSView {
     private func setContents(_ image: CGImage) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        page.layer?.contents = image
+        self.image.contents = image
+        CATransaction.commit()
+    }
+
+    /// The size on the page: a quarter turn swaps width and height.
+    private func shownSize(of picture: Picture) -> CGSize {
+        turns.isMultiple(of: 2) ? picture.size : CGSize(width: picture.size.height, height: picture.size.width)
+    }
+
+    /// Puts the picture in the middle of the page, turned.
+    private func placeImage(_ picture: Picture) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        image.setAffineTransform(.identity)
+        image.bounds = CGRect(origin: .zero, size: picture.size)
+        image.position = CGPoint(x: page.bounds.midX, y: page.bounds.midY)
+        // The y axis of these layers points up, so a negative angle turns clockwise.
+        image.setAffineTransform(CGAffineTransform(rotationAngle: -CGFloat(turns) * .pi / 2))
         CATransaction.commit()
     }
 
     private func animate() {
         guard let path else { return }
-        let mine = generation, turns = turns
+        let mine = generation
         CGAnimateImageAtURLWithBlock(URL(fileURLWithPath: path) as CFURL, nil) { [weak self] _, frame, stop in
             MainActor.assumeIsolated {
                 guard let self, self.generation == mine else { stop.pointee = true; return }
-                self.setContents(turns == 0 ? frame : ImageLoader.turn(frame, turns) ?? frame)
+                self.setContents(frame)
             }
         }
     }
@@ -129,10 +158,10 @@ final class CanvasView: NSView {
         guard shown > CGFloat(picture.image.width) * 1.05, picture.image.width < ImageLoader.largest,
               picture.image.height < ImageLoader.largest else { return }
         isLoadingDetail = true
-        let mine = generation, turns = turns
+        let mine = generation
         Task {
             let whole = await Task.detached(priority: .userInitiated) {
-                ImageLoader.decode(path, maxPixel: ImageLoader.largest)?.turned(turns)
+                ImageLoader.decode(path, maxPixel: ImageLoader.largest)
             }.value
             guard mine == self.generation, let whole else { return }
             self.picture = whole
@@ -157,7 +186,8 @@ final class CanvasView: NSView {
         guard let picture else { return 1 }
         let space: CGFloat = isBare ? 0 : 48
         let width = max(40, bounds.width - space), height = max(40, bounds.height - space)
-        let scale = min(width / picture.size.width, height / picture.size.height)
+        let size = shownSize(of: picture)
+        let scale = min(width / size.width, height / size.height)
         // Small photos keep their size, drawings may grow. Full screen fills the screen a bit more.
         return picture.isVector ? scale : min(scale, isBare ? 2 : 1)
     }
