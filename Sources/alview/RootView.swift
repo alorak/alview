@@ -11,12 +11,13 @@ struct RootView: View {
             HStack(spacing: 0) {
                 if model.showsSidebar && !model.isFullScreen { Sidebar(model: model) }
                 viewer
+                if model.showsInfoSidebar && !model.isFullScreen { InfoSidebar(model: model) }
             }
         }
         .ignoresSafeArea()
         .overlay {
             if let path = model.infoPath {
-                InfoPanel(path: path, turns: model.library.rotation(of: path)) { model.closeInfo() }
+                InfoPanel(path: path, turns: model.library.rotation(of: path), pin: { model.pinInfo() }, close: { model.closeInfo() })
             }
         }
         .onChange(of: model.library.entries.count, initial: true) { model.refreshMarked() }

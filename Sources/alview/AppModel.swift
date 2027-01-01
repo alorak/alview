@@ -48,8 +48,12 @@ final class AppModel {
     var isFullScreen = false { didSet { canvas.isBare = isFullScreen } }
     var isLabelPickerOpen = false { didSet { if !isLabelPickerOpen { isNamingLabel = false } } }
     var isAboutOpen = false
-    /// The picture whose details are shown. Any key closes them.
+    /// The picture whose details are shown. Any key but ⌘C closes them.
     private(set) var infoPath: String?
+    /// The details at the side, following the picture.
+    var showsInfoSidebar = UserDefaults.standard.bool(forKey: "info.sidebar") {
+        didSet { UserDefaults.standard.set(showsInfoSidebar, forKey: "info.sidebar") }
+    }
     /// The label picker shows the form for a new label.
     var isNamingLabel = false
     var showsSidebar = UserDefaults.standard.object(forKey: "sidebar") as? Bool ?? true {
@@ -356,9 +360,17 @@ final class AppModel {
         if path == current { canvas.show(path, turns: library.rotation(of: path)) }
     }
 
+    /// Over the window; with the details at the side, the picture is marked there instead.
     func showInfo(_ path: String) {
         isLabelPickerOpen = false
-        infoPath = path
+        guard showsInfoSidebar else { return infoPath = path }
+        if isBrowsing { browsed = path } else if path != current { select(path) }
+    }
+
+    /// From over the window to the side.
+    func pinInfo() {
+        infoPath = nil
+        showsInfoSidebar = true
     }
 
     func closeInfo() { infoPath = nil }

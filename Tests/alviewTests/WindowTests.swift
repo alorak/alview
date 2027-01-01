@@ -20,7 +20,7 @@ final class WindowTests: XCTestCase {
         }
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.accessory)
-        for key in ["sort.folder", "sort.marked"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["sort.folder", "sort.marked", "info.sidebar", "grid.size"] { UserDefaults.standard.removeObject(forKey: key) }
         delegate = AppDelegate(library: Library(file: folder.appending(path: "library.json")))
         delegate.applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))
         model.showsSidebar = true
@@ -233,6 +233,25 @@ final class WindowTests: XCTestCase {
         key(.rightArrow)
         XCTAssertNil(model.infoPath)
         XCTAssertEqual(model.current, one)
+
+        // ⌘C copies and leaves the details open.
+        model.pasteboard = NSPasteboard.withUniqueName()
+        defer { model.pasteboard.releaseGlobally() }
+        XCTAssertTrue(command("i", code: 34))
+        type("c", code: 8, flags: .command)
+        XCTAssertEqual(model.infoPath, one, "⌘C does not close the details")
+        XCTAssertTrue(command("c", code: 8))
+        XCTAssertEqual((model.pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])?.first?.path, one)
+
+        // Kept at the side, the details follow the picture as the keys move on.
+        model.pinInfo()
+        XCTAssertNil(model.infoPath)
+        XCTAssertTrue(model.showsInfoSidebar)
+        try await snapshot("21-info-side")
+        key(.rightArrow)
+        XCTAssertEqual(model.current, two, "the keys work with the details at the side")
+        XCTAssertTrue(command("i", code: 34, option: true))
+        XCTAssertFalse(model.showsInfoSidebar)
     }
 
     func testTheSheetFollowsThePicture() async throws {
@@ -707,8 +726,11 @@ final class WindowTests: XCTestCase {
     private func key(_ key: NSEvent.SpecialKey) { type(String(key.unicodeScalar)) }
 
     /// A key with ⌘, as the menu bar takes it.
-    private func command(_ text: String, code: UInt16 = 0, shift: Bool = false) -> Bool {
-        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: shift ? [.command, .shift] : .command, timestamp: 0,
+    private func command(_ text: String, code: UInt16 = 0, shift: Bool = false, option: Bool = false) -> Bool {
+        var flags: NSEvent.ModifierFlags = .command
+        if shift { flags.insert(.shift) }
+        if option { flags.insert(.option) }
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
                                      windowNumber: window.windowNumber, context: nil, characters: text,
                                      charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!
         // The actions of the menu bar reach the delegate through the application.
@@ -716,8 +738,8 @@ final class WindowTests: XCTestCase {
         return NSApp.mainMenu!.performKeyEquivalent(with: event)
     }
 
-    private func type(_ text: String, code: UInt16 = 0) {
-        NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+    private func type(_ text: String, code: UInt16 = 0, flags: NSEvent.ModifierFlags = []) {
+        NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
                                          windowNumber: window.windowNumber, context: nil, characters: text,
                                          charactersIgnoringModifiers: text, isARepeat: false, keyCode: code)!)
     }

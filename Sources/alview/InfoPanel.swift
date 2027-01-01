@@ -96,46 +96,14 @@ struct PictureInfo: Sendable {
     }
 }
 
-/// The details of a picture over the window. Any key or a click beside it closes it.
-struct InfoPanel: View {
+/// The rows of details, read away from the window.
+struct InfoRows: View {
     let path: String
     let turns: Int
-    let close: () -> Void
     @State private var info: PictureInfo?
 
     var body: some View {
-        ZStack {
-            Color.black.opacity(0.28)
-                .contentShape(.rect)
-                .onTapGesture(perform: close)
-            card
-        }
-        .task(id: "\(turns)|\(path)") {
-            let path = path, turns = turns
-            info = await Task.detached(priority: .userInitiated) { PictureInfo.read(path, turns: turns) }.value
-        }
-    }
-
-    private var card: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(String(localized: "INFO")).font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(Theme.accentText)
-                    Text(path.fileName)
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(2)
-                        .textSelection(.enabled)
-                }
-                Spacer(minLength: 0)
-                Button(action: close) { Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)) }
-                    .buttonStyle(BarButtonStyle(isOn: false, isBoxed: true, width: 30))
-                    .focusEffectDisabled()
-                    .help(String(localized: "Close"))
-                    .accessibilityLabel(String(localized: "Close"))
-            }
-            .padding(.bottom, 16)
-
+        Group {
             if let info {
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 8) {
                     ForEach(info.rows) { row in
@@ -152,8 +120,73 @@ struct InfoPanel: View {
             } else {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity)
             }
+        }
+        .task(id: "\(turns)|\(path)") {
+            let path = path, turns = turns
+            info = await Task.detached(priority: .userInitiated) { PictureInfo.read(path, turns: turns) }.value
+        }
+    }
+}
 
-            Text(String(localized: "Press any key to close"))
+/// The name of the picture over its details.
+private struct InfoTitle: View {
+    let path: String?
+    var size: CGFloat = 17
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(String(localized: "INFO")).font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(Theme.accentText)
+            Text(path?.fileName ?? String(localized: "No picture"))
+                .font(.system(size: size, weight: .bold))
+                .foregroundStyle(Theme.text)
+                .lineLimit(2)
+                .textSelection(.enabled)
+        }
+    }
+}
+
+private struct SmallButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)) }
+            .buttonStyle(BarButtonStyle(isOn: false, isBoxed: true, width: 30))
+            .focusEffectDisabled()
+            .help(help)
+            .accessibilityLabel(help)
+    }
+}
+
+/// The details of a picture over the window. Any key but ⌘C, or a click beside it,
+/// closes it; the pin keeps the details open at the side instead.
+struct InfoPanel: View {
+    let path: String
+    let turns: Int
+    let pin: () -> Void
+    let close: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.28)
+                .contentShape(.rect)
+                .onTapGesture(perform: close)
+            card
+        }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 8) {
+                InfoTitle(path: path)
+                Spacer(minLength: 4)
+                SmallButton(symbol: "sidebar.right", help: String(localized: "Keep open at the side"), action: pin)
+                SmallButton(symbol: "xmark", help: String(localized: "Close"), action: close)
+            }
+            .padding(.bottom, 16)
+            InfoRows(path: path, turns: turns)
+            Text(String(localized: "Press any key to close; ⌘C copies"))
                 .font(.system(size: 11))
                 .foregroundStyle(Theme.faint)
                 .padding(.top, 18)
@@ -164,5 +197,32 @@ struct InfoPanel: View {
         .overlay { RoundedRectangle(cornerRadius: 14).stroke(Theme.border) }
         .shadow(color: Theme.shadow, radius: 18, y: 8)
         .accessibilityAddTraits(.isModal)
+    }
+}
+
+/// The details at the right of the window. They follow the picture as the keys move on.
+struct InfoSidebar: View {
+    let model: AppModel
+
+    var body: some View {
+        let path = model.subject
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 8) {
+                InfoTitle(path: path, size: 14)
+                Spacer(minLength: 4)
+                SmallButton(symbol: "xmark", help: String(localized: "Hide Info")) { model.showsInfoSidebar = false }
+            }
+            .padding(.bottom, 14)
+            if let path {
+                ScrollView { InfoRows(path: path, turns: model.library.rotation(of: path)) }
+                    .scrollIndicators(.never)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(width: 280)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Theme.surface, ignoresSafeAreaEdges: [])
+        .overlay(alignment: .leading) { Theme.border.frame(width: 1) }
     }
 }

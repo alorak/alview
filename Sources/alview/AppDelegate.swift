@@ -85,8 +85,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     /// Plain keys, which would otherwise be typed into nothing.
     private func handle(_ event: NSEvent) -> Bool {
-        // Any key closes the details, and does nothing else.
+        // Any key closes the details, and does nothing else; ⌘C still copies.
         if model.infoPath != nil, event.window === window {
+            let isCopy = event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+                && event.charactersIgnoringModifiers?.lowercased() == "c"
+            if isCopy { return false }
             model.closeInfo()
             return true
         }
@@ -143,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc private func openFile() { model.chooseFile() }
     @objc private func reveal() { if let path = model.subject { model.reveal(path) } }
     @objc private func getInfo() { if let path = model.subject { model.showInfo(path) } }
+    @objc private func toggleInfoSidebar() { model.showsInfoSidebar.toggle() }
     @objc private func rotateRight() { if let path = model.subject { model.rotate(path, by: 1) } }
     @objc private func rotateLeft() { if let path = model.subject { model.rotate(path, by: -1) } }
     @objc private func rename() { if let path = model.subject { model.askForName(path) } }
@@ -180,6 +184,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             return model.current != nil
         case #selector(zoomIn), #selector(zoomOut), #selector(fit), #selector(actualSize):
             return model.current != nil && !model.isBrowsing
+        case #selector(toggleInfoSidebar):
+            item.title = model.showsInfoSidebar ? String(localized: "Hide Info") : String(localized: "Show Info at the Side")
+            return !model.isFullScreen
         case #selector(toggleSidebar):
             item.title = model.showsSidebar ? String(localized: "Hide Sidebar") : String(localized: "Show Sidebar")
             return !model.isFullScreen
@@ -261,6 +268,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             .separator(),
             item(String(localized: "Show All Pictures"), #selector(browse), "g"),
             item(String(localized: "Hide Sidebar"), #selector(toggleSidebar), "b"),
+            item(String(localized: "Show Info at the Side"), #selector(toggleInfoSidebar), "i", [.command, .option]),
             item(String(localized: "Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
         add(String(localized: "Window"), [

@@ -153,5 +153,9 @@
 "Exposure" = "Pozlama";
 "Colour profile" = "Renk profili";
 "Location" = "Konum";
-"Press any key to close" = "Kapatmak için herhangi bir tuşa bas";
 "Date taken" = "Çekim tarihi";
+"Press any key to close; ⌘C copies" = "Kapatmak için herhangi bir tuşa bas; ⌘C kopyalar";
+"Keep open at the side" = "Kenarda açık tut";
+"Hide Info" = "Bilgiyi Gizle";
+"Show Info at the Side" = "Bilgiyi Kenarda Göster";
+"No picture" = "Görsel yok";
